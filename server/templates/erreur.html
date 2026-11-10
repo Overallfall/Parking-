@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Erreur système{% endblock %}
+
+{% block content %}
+<section class="mx-auto flex max-w-3xl flex-col items-start gap-space-md rounded-2xl border border-error/30 bg-surface-container-low p-space-xl shadow-2xl">
+  <div class="flex items-center gap-space-md">
+    <span class="grid h-14 w-14 place-items-center rounded-xl bg-error-container/40 text-error">
+      <span class="material-symbols-outlined text-[32px]">report</span>
+    </span>
+    <div>
+      <span class="rounded-full bg-error/15 px-space-sm py-0.5 font-label-sm text-label-sm uppercase text-error">
+        Incident technique
+      </span>
+      <h1 class="mt-space-xs font-headline-lg text-headline-lg text-on-surface">
+        Service momentanément indisponible
+      </h1>
+    </div>
+  </div>
+
+  <p class="font-body-lg text-body-lg text-on-surface-variant">{{ message }}</p>
+
+  <div class="w-full rounded-xl border border-outline-variant/30 bg-surface-container p-space-md">
+    <strong class="font-body-md text-body-md text-on-surface">Actions de vérification</strong>
+    <ul class="mt-space-sm list-disc space-y-1 pl-5 font-body-sm text-body-sm text-on-surface-variant">
+      <li>Assurez-vous que le service <strong class="text-on-surface">MySQL (XAMPP)</strong> est démarré sur le port 3306.</li>
+      <li>Vérifiez la présence de la base de données <code class="rounded bg-surface-container-lowest px-1 font-label-code text-label-code text-tertiary">parking</code>.</li>
+      <li>Vérifiez les identifiants dans le fichier <code class="rounded bg-surface-container-lowest px-1 font-label-code text-label-code text-tertiary">.env</code> ou <code class="rounded bg-surface-container-lowest px-1 font-label-code text-label-code text-tertiary">config.py</code>.</li>
+    </ul>
+  </div>
+
+  <div class="flex flex-wrap gap-space-sm">
+    <a href="{{ url_for('index') }}"
+       class="inline-flex items-center gap-space-xs rounded-lg bg-primary px-space-lg py-space-sm font-body-sm text-body-sm font-semibold text-on-primary transition-all hover:bg-primary-container">
+      <span class="material-symbols-outlined text-[18px]">home</span>
+      Retour à l'accueil
+    </a>
+    <a href="javascript:location.reload()"
+       class="inline-flex items-center gap-space-xs rounded-lg border border-outline-variant/40 bg-surface-container-high px-space-lg py-space-sm font-body-sm text-body-sm font-semibold text-on-surface transition-all hover:border-tertiary/50 hover:text-tertiary">
+      <span class="material-symbols-outlined text-[18px]">refresh</span>
+      Réessayer
+    </a>
+  </div>
+</section>
+{% endblock %}

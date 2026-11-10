@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Accueil{% endblock %}
+
+{% block content %}
+<section class="relative overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-low p-space-xl shadow-2xl">
+  <div class="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-tertiary/10 blur-3xl"></div>
+  <div class="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-secondary/10 blur-3xl"></div>
+
+  <div class="relative grid items-center gap-space-xl lg:grid-cols-[1.3fr_0.7fr]">
+    <div>
+      <span class="inline-flex items-center gap-space-xs rounded-full border border-tertiary/30 bg-tertiary/10 px-space-md py-space-xs font-label-sm text-label-sm uppercase text-tertiary">
+        <span class="material-symbols-outlined text-[14px]">bolt</span>
+        Chaîne IoT complète · BTS CIEL
+      </span>
+
+      <h1 class="mt-space-md font-headline-lg text-headline-lg font-extrabold tracking-tight text-on-surface sm:text-[2.75rem] sm:leading-[3.25rem]">
+        Un parking piloté<br>de bout en bout
+      </h1>
+
+      <p class="mt-space-md max-w-2xl font-body-lg text-body-lg text-on-surface-variant">
+        L'ESP32 gère les bornes et la barrière sur le terrain. Le serveur Flask
+        centralise les tickets dans MySQL, encaisse les paiements et donne au
+        gérant une vue temps réel. Acquisition, transmission, stockage,
+        restitution : toute la chaîne est couverte.
+      </p>
+
+      <div class="mt-space-lg flex flex-wrap gap-space-sm">
+        <a href="{{ url_for('paiement') }}"
+           class="inline-flex items-center gap-space-sm rounded-lg bg-secondary px-space-lg py-space-md font-body-sm text-body-sm font-bold text-on-secondary shadow-[0_0_24px_rgba(78,222,163,0.35)] transition-all hover:bg-secondary-fixed">
+          <span class="material-symbols-outlined text-[20px]">payments</span>
+          Ouvrir la caisse
+        </a>
+        <a href="{{ url_for('dashboard') }}"
+           class="inline-flex items-center gap-space-sm rounded-lg border border-outline-variant/40 bg-surface-container-high px-space-lg py-space-md font-body-sm text-body-sm font-semibold text-on-surface transition-all hover:border-tertiary/50 hover:text-tertiary">
+          <span class="material-symbols-outlined text-[20px]">dashboard</span>
+          Voir la supervision
+        </a>
+      </div>
+    </div>
+
+    <div class="grid gap-space-sm rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-space-md">
+      <div class="flex items-center gap-space-sm rounded-lg bg-surface-container p-space-sm">
+        <span class="grid h-9 w-9 place-items-center rounded-lg bg-tertiary/10 text-tertiary">
+          <span class="material-symbols-outlined text-[20px]">login</span>
+        </span>
+        <div>
+          <div class="font-body-sm text-body-sm font-semibold text-on-surface">1 · Entrée</div>
+          <div class="font-label-sm text-label-sm text-on-surface-variant">Clavier / bouton → ESP32 → MySQL</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-space-sm rounded-lg bg-surface-container p-space-sm">
+        <span class="grid h-9 w-9 place-items-center rounded-lg bg-secondary/10 text-secondary">
+          <span class="material-symbols-outlined text-[20px]">credit_card</span>
+        </span>
+        <div>
+          <div class="font-body-sm text-body-sm font-semibold text-on-surface">2 · Paiement</div>
+          <div class="font-label-sm text-label-sm text-on-surface-variant">Page caisse → ticket « payé »</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-space-sm rounded-lg bg-surface-container p-space-sm">
+        <span class="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
+          <span class="material-symbols-outlined text-[20px]">logout</span>
+        </span>
+        <div>
+          <div class="font-body-sm text-body-sm font-semibold text-on-surface">3 · Sortie</div>
+          <div class="font-label-sm text-label-sm text-on-surface-variant">Vérification serveur → barrière</div>
+        </div>
+      </div>
+      <div class="mt-space-xs flex items-center gap-space-xs rounded-lg border border-outline-variant/30 bg-surface-container-lowest p-space-sm font-label-code text-label-code text-outline">
+        <span class="material-symbols-outlined text-[16px] text-secondary">verified_user</span>
+        La décision « payé » appartient au serveur
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mt-space-lg grid gap-gutter md:grid-cols-3">
+  <article class="rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg">
+    <div class="flex items-center justify-between">
+      <h2 class="font-headline-sm text-headline-sm text-on-surface">1 · Entrée</h2>
+      <span class="material-symbols-outlined text-tertiary">keyboard</span>
+    </div>
+    <p class="mt-space-sm font-body-sm text-body-sm text-on-surface-variant">
+      Le visiteur appuie sur <strong class="text-on-surface">*</strong>. L'ESP32
+      demande un ticket au serveur, qui génère un code à 4 chiffres et l'enregistre
+      en base. Le code reste affiché 10 secondes.
+    </p>
+    <code class="mt-space-md inline-block rounded bg-surface-container px-space-sm py-space-xs font-label-code text-label-code text-tertiary">POST /api/entree</code>
+  </article>
+
+  <article class="rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg">
+    <div class="flex items-center justify-between">
+      <h2 class="font-headline-sm text-headline-sm text-on-surface">2 · Paiement</h2>
+      <span class="material-symbols-outlined text-secondary">point_of_sale</span>
+    </div>
+    <p class="mt-space-sm font-body-sm text-body-sm text-on-surface-variant">
+      Le client saisit son code dans la caisse. Le montant est calculé par le
+      serveur, puis le ticket passe de « en cours » à « payé ».
+    </p>
+    <code class="mt-space-md inline-block rounded bg-surface-container px-space-sm py-space-xs font-label-code text-label-code text-secondary">POST /api/paiement</code>
+  </article>
+
+  <article class="rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg">
+    <div class="flex items-center justify-between">
+      <h2 class="font-headline-sm text-headline-sm text-on-surface">3 · Sortie</h2>
+      <span class="material-symbols-outlined text-primary">garage_door</span>
+    </div>
+    <p class="mt-space-sm font-body-sm text-body-sm text-on-surface-variant">
+      Le client tape son code puis <strong class="text-on-surface">#</strong>.
+      L'ESP32 interroge le serveur : la barrière ne s'ouvre que si le ticket est
+      réglé.
+    </p>
+    <code class="mt-space-md inline-block rounded bg-surface-container px-space-sm py-space-xs font-label-code text-label-code text-primary">POST /api/sortie/verifier</code>
+  </article>
+</section>
+{% endblock %}

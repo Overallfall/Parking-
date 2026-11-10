@@ -1,0 +1,176 @@
+<!doctype html>
+<html class="dark" lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Parking{% endblock %} · SmartParking BTS CIEL</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/material-symbols.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+  <script src="{{ url_for('static', filename='vendor/tailwind.js') }}"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            surface: "#0e1320",
+            "surface-dim": "#0e1320",
+            "surface-bright": "#343948",
+            "surface-container-lowest": "#090e1b",
+            "surface-container-low": "#161b29",
+            "surface-container": "#1a1f2d",
+            "surface-container-high": "#252a38",
+            "surface-container-highest": "#303443",
+            "on-surface": "#dee2f5",
+            "on-surface-variant": "#c7c4d7",
+            "inverse-surface": "#dee2f5",
+            "inverse-on-surface": "#2b303e",
+            outline: "#908fa0",
+            "outline-variant": "#464554",
+            "surface-tint": "#c0c1ff",
+            primary: "#c0c1ff",
+            "on-primary": "#1000a9",
+            "primary-container": "#8083ff",
+            "on-primary-container": "#0d0096",
+            "inverse-primary": "#494bd6",
+            secondary: "#4edea3",
+            "on-secondary": "#003824",
+            "secondary-container": "#00a572",
+            "on-secondary-container": "#00311f",
+            tertiary: "#4cd7f6",
+            "on-tertiary": "#003640",
+            "tertiary-container": "#009eb9",
+            "on-tertiary-container": "#002f38",
+            error: "#ffb4ab",
+            "on-error": "#690005",
+            "error-container": "#93000a",
+            "on-error-container": "#ffdad6",
+            "primary-fixed": "#e1e0ff",
+            "primary-fixed-dim": "#c0c1ff",
+            "secondary-fixed": "#6ffbbe",
+            "secondary-fixed-dim": "#4edea3",
+            "tertiary-fixed": "#acedff",
+            "tertiary-fixed-dim": "#4cd7f6",
+            background: "#0e1320",
+            "on-background": "#dee2f5",
+            "surface-variant": "#303443",
+          },
+          borderRadius: {
+            DEFAULT: "0.5rem",
+            sm: "0.25rem",
+            md: "0.75rem",
+            lg: "1rem",
+            xl: "1.5rem",
+            full: "9999px",
+          },
+          spacing: {
+            gutter: "1.25rem",
+            "gutter-lg": "1.5rem",
+            margin: "1rem",
+            "margin-md": "1.5rem",
+            "margin-lg": "2.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+          },
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+            sans: ["Inter", "system-ui", "sans-serif"],
+            mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
+            "headline-lg": ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+            "headline-md": ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+            "headline-sm": ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+            "body-lg": ["Inter", "system-ui", "sans-serif"],
+            "body-md": ["Inter", "system-ui", "sans-serif"],
+            "body-sm": ["Inter", "system-ui", "sans-serif"],
+            "label-code": ['"JetBrains Mono"', "ui-monospace", "monospace"],
+            "label-sm": ['"JetBrains Mono"', "ui-monospace", "monospace"],
+            "metric-display": ['"JetBrains Mono"', "ui-monospace", "monospace"],
+          },
+          fontSize: {
+            "headline-lg": ["2.25rem", { lineHeight: "2.75rem", letterSpacing: "-0.02em", fontWeight: "700" }],
+            "headline-md": ["1.5rem", { lineHeight: "2rem", letterSpacing: "-0.01em", fontWeight: "600" }],
+            "headline-sm": ["1.25rem", { lineHeight: "1.75rem", fontWeight: "600" }],
+            "body-lg": ["1.125rem", { lineHeight: "1.75rem" }],
+            "body-md": ["0.9375rem", { lineHeight: "1.5rem" }],
+            "body-sm": ["0.8125rem", { lineHeight: "1.25rem" }],
+            "label-code": ["0.875rem", { lineHeight: "1.25rem", letterSpacing: "0.05em", fontWeight: "500" }],
+            "label-sm": ["0.6875rem", { lineHeight: "1rem", letterSpacing: "0.08em", fontWeight: "600" }],
+            "metric-display": ["2.5rem", { lineHeight: "3rem", letterSpacing: "-0.02em", fontWeight: "700" }],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+
+<body class="min-h-screen bg-background font-sans text-on-background antialiased">
+  <header class="sticky top-0 z-40 border-b border-outline-variant/30 bg-surface-container-lowest/90 backdrop-blur-xl">
+    <div class="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-space-md px-gutter-lg py-space-md">
+
+      <a href="{{ url_for('index') }}" class="flex items-center gap-space-sm">
+        <span class="grid h-11 w-11 place-items-center rounded-lg border border-outline-variant/40 bg-surface-container-high">
+          <span class="material-symbols-outlined text-[26px] text-tertiary">local_parking</span>
+        </span>
+        <span class="leading-tight">
+          <span class="block font-headline-sm text-headline-sm font-bold text-on-surface">SmartParking</span>
+          <span class="block font-label-sm text-label-sm uppercase tracking-[0.18em] text-tertiary">BTS CIEL IoT Station</span>
+        </span>
+      </a>
+
+      <nav class="flex items-center gap-space-xs rounded-xl bg-surface-container p-1" aria-label="Navigation principale">
+        <a href="{{ url_for('dashboard') }}"
+           class="flex items-center gap-space-xs rounded-lg px-space-md py-space-sm font-body-sm text-body-sm font-semibold transition-all
+                  {{ 'border border-tertiary/50 bg-surface-container-high text-tertiary' if request.endpoint == 'dashboard' else 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}">
+          <span class="material-symbols-outlined text-[18px]">dashboard</span>
+          Supervision
+        </a>
+        <a href="{{ url_for('paiement') }}"
+           class="flex items-center gap-space-xs rounded-lg px-space-md py-space-sm font-body-sm text-body-sm font-semibold transition-all
+                  {{ 'border border-tertiary/50 bg-surface-container-high text-tertiary' if request.endpoint == 'paiement' else 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}">
+          <span class="material-symbols-outlined text-[18px]">point_of_sale</span>
+          Caisse
+        </a>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-space-sm">
+        <span id="global-status"
+              class="flex items-center gap-space-xs rounded-full border border-outline-variant/40 bg-surface-container px-space-md py-space-xs font-label-sm text-label-sm uppercase text-on-surface-variant">
+          <span id="global-status-dot" class="h-2 w-2 rounded-full bg-outline"></span>
+          <span id="global-status-label">Connexion…</span>
+        </span>
+        <span class="hidden items-center gap-space-xs rounded-full border border-outline-variant/40 bg-surface-container px-space-md py-space-xs font-label-sm text-label-sm text-on-surface-variant md:flex">
+          <span class="material-symbols-outlined text-[14px] text-tertiary">lan</span>
+          HTTP · MySQL
+        </span>
+        <span class="hidden items-center gap-space-xs rounded-full border border-outline-variant/40 bg-surface-container px-space-md py-space-xs font-label-sm text-label-sm text-on-surface-variant lg:flex">
+          <span class="material-symbols-outlined text-[14px] text-secondary">admin_panel_settings</span>
+          Admin BTS CIEL
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-[1600px] px-gutter-lg py-space-lg">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="mt-space-xl border-t border-outline-variant/30 bg-surface-container-lowest/80 py-space-lg">
+    <div class="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-between gap-space-sm px-gutter-lg font-body-sm text-body-sm text-on-surface-variant md:flex-row">
+      <div>SmartParking BTS CIEL © 2026 · ESP32 · Flask · MySQL</div>
+      <div class="flex flex-wrap items-center gap-space-lg font-label-code text-label-code text-outline">
+        <span>API: HTTP/JSON</span>
+        <span>SERVEUR: {{ request.host }}</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='common.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

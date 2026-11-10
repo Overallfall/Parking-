@@ -1,0 +1,178 @@
+/* ==================================================================
+   SmartParking BTS CIEL — compléments au thème sombre Tailwind.
+   Tailwind (CDN local) fournit la mise en page ; ce fichier ajoute les
+   détails : fonds, scrollbars, chiffres tabulaires et micro-animations.
+   ================================================================== */
+
+:root {
+  color-scheme: dark;
+  --fond: #0e1320;
+  --surface-basse: #090e1b;
+  --surface: #1a1f2d;
+  --surface-haute: #252a38;
+  --bordure: #464554;
+  --texte: #dee2f5;
+  --texte-doux: #c7c4d7;
+  --cyan: #4cd7f6;
+  --vert: #4edea3;
+  --indigo: #c0c1ff;
+  --erreur: #ffb4ab;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-haute) transparent;
+}
+
+html {
+  background-color: var(--fond);
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--fond);
+  background-image:
+    radial-gradient(900px 520px at 85% -10%, rgba(76, 215, 246, 0.08), transparent 60%),
+    radial-gradient(820px 520px at 5% -5%, rgba(192, 193, 255, 0.07), transparent 55%),
+    radial-gradient(700px 500px at 50% 110%, rgba(78, 222, 163, 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(76, 215, 246, 0.3);
+  color: #ffffff;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #303443;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #464554;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Icônes Material Symbols                                            */
+/* ------------------------------------------------------------------ */
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  vertical-align: middle;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Chiffres alignés (montants, compteurs, codes)                      */
+/* ------------------------------------------------------------------ */
+.font-metric-display,
+.font-label-code,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Afficheur 4 chiffres de la caisse                                  */
+/* ------------------------------------------------------------------ */
+.pin-digit-filled {
+  opacity: 1;
+  color: var(--cyan);
+  box-shadow: 0 0 22px rgba(76, 215, 246, 0.35);
+}
+
+.pin-digit-active {
+  outline: 2px solid rgba(76, 215, 246, 0.45);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Animations                                                         */
+/* ------------------------------------------------------------------ */
+@keyframes voile-entree {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes carte-entree {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes halo-succes {
+  0%, 100% { box-shadow: 0 0 0 rgba(78, 222, 163, 0); }
+  50% { box-shadow: 0 0 30px rgba(78, 222, 163, 0.45); }
+}
+
+#payment-modal.flex {
+  animation: voile-entree 0.18s ease-out;
+}
+
+#payment-modal.flex > div {
+  animation: carte-entree 0.22s ease-out;
+}
+
+#receipt-total {
+  transition: color 0.2s ease;
+}
+
+#refresh-btn .material-symbols-outlined {
+  transition: transform 0.4s ease;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Confort tactile / accessibilité                                    */
+/* ------------------------------------------------------------------ */
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(76, 215, 246, 0.7);
+  outline-offset: 2px;
+}
+
+/* Le clavier tactile ne doit jamais être sélectionné par erreur. */
+.select-none button {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* Le tableau reste lisible quand il y a beaucoup de lignes. */
+#table-presents td {
+  white-space: nowrap;
+}
+
+/* La console de télémétrie garde une hauteur stable. */
+#console-log {
+  scroll-behavior: smooth;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Impression (justificatif / dashboard)                              */
+/* ------------------------------------------------------------------ */
+@media print {
+  header,
+  footer,
+  #payment-modal,
+  #refresh-btn,
+  #mode-auto,
+  #mode-manual,
+  button {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+}

@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}Supervision{% endblock %}
+
+{% block content %}
+<section class="flex flex-col gap-space-lg">
+
+  <!-- EN-TÊTE COCKPIT -->
+  <div class="relative flex flex-col justify-between gap-space-lg overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg shadow-xl lg:flex-row lg:items-center">
+    <div class="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-tertiary/10 blur-3xl"></div>
+
+    <div class="relative z-10 flex flex-col gap-space-xs">
+      <div class="flex flex-wrap items-center gap-space-sm">
+        <span class="rounded-full bg-tertiary/10 px-space-sm py-0.5 font-label-sm text-label-sm uppercase text-tertiary">Cockpit Télémétrie</span>
+        <span class="font-label-sm text-label-sm tracking-wider text-outline">FLASK://HTTP · MYSQL</span>
+      </div>
+      <h1 class="flex items-center gap-space-sm font-headline-lg text-headline-lg font-extrabold tracking-tight text-on-surface">
+        Supervision Temps Réel du Parking
+        <span class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-secondary shadow-[0_0_12px_rgba(78,222,163,0.9)]"></span>
+      </h1>
+      <p class="max-w-2xl font-body-md text-body-md text-on-surface-variant">
+        Places, véhicules présents, encaissements et état de la borne ESP32,
+        lus directement dans MySQL.
+      </p>
+    </div>
+
+    <div class="relative z-10 flex shrink-0 flex-wrap items-center gap-space-md">
+      <div class="flex items-center gap-space-xs rounded-full bg-surface-container-high px-space-md py-space-xs font-label-sm text-label-sm text-on-surface shadow-inner">
+        <span class="relative flex h-2 w-2">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-75"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full bg-tertiary"></span>
+        </span>
+        <span id="sync-timer" class="text-tertiary-fixed">Chargement…</span>
+      </div>
+
+      <button id="refresh-btn" type="button"
+              class="group flex items-center gap-space-xs rounded-lg bg-surface-container-highest px-space-md py-space-sm font-body-sm text-body-sm font-semibold text-tertiary shadow-md transition-all duration-300 hover:bg-tertiary hover:text-on-tertiary">
+        <span class="material-symbols-outlined text-[18px] transition-transform duration-500 group-hover:rotate-180">sync</span>
+        Rafraîchir
+      </button>
+
+      <div class="flex items-center rounded-lg bg-surface-container-highest p-1">
+        <button id="mode-auto" type="button" class="rounded-md bg-primary px-space-md py-space-xs font-body-sm text-body-sm font-semibold text-on-primary transition-all">Auto</button>
+        <button id="mode-manual" type="button" class="rounded-md px-space-md py-space-xs font-body-sm text-body-sm text-on-surface-variant transition-all hover:text-on-surface">Manuel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI -->
+  <div class="grid grid-cols-1 gap-gutter sm:grid-cols-2 xl:grid-cols-4">
+
+    <div class="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg shadow-lg transition-all hover:shadow-[0_0_24px_rgba(78,222,163,0.2)]">
+      <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-secondary/5 blur-2xl transition-all group-hover:bg-secondary/15"></div>
+      <div class="flex items-start justify-between gap-space-sm">
+        <span class="font-body-sm text-body-sm font-medium text-on-surface-variant">Places disponibles</span>
+        <span id="stat-libres-pct" class="flex items-center gap-1 rounded-full bg-secondary/10 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-secondary">
+          <span class="h-1.5 w-1.5 rounded-full bg-secondary"></span>
+          <span id="stat-libres-pct-label">— % libre</span>
+        </span>
+      </div>
+      <div class="my-space-md flex flex-col">
+        <div class="flex flex-wrap items-baseline gap-space-xs">
+          <span id="stat-libres" class="font-metric-display text-metric-display tracking-tight text-secondary">—</span>
+          <span class="font-metric-display text-metric-display text-on-surface-variant">/ <span id="stat-capacite">—</span></span>
+        </div>
+        <div class="mt-space-sm h-2 w-full overflow-hidden rounded-full bg-surface-container-highest">
+          <div id="bar-libres" class="h-full rounded-full bg-secondary shadow-[0_0_12px_rgba(78,222,163,0.8)] transition-all duration-500" style="width:0%"></div>
+        </div>
+      </div>
+      <p id="stat-libres-sub" class="font-body-sm text-body-sm text-on-surface-variant">— place(s) occupée(s)</p>
+    </div>
+
+    <div class="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg shadow-lg transition-all hover:shadow-[0_0_24px_rgba(76,215,246,0.2)]">
+      <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-tertiary/5 blur-2xl transition-all group-hover:bg-tertiary/15"></div>
+      <div class="flex items-start justify-between gap-space-sm">
+        <span class="font-body-sm text-body-sm font-medium text-on-surface-variant">Véhicules présents</span>
+        <span class="flex items-center justify-center rounded-md bg-tertiary/10 p-1 text-tertiary">
+          <span class="material-symbols-outlined text-[18px]">directions_car</span>
+        </span>
+      </div>
+      <div class="my-space-md flex flex-col">
+        <div class="flex items-baseline gap-space-xs">
+          <span id="stat-occupes" class="font-metric-display text-metric-display tracking-tight text-tertiary">—</span>
+          <span id="stat-attente" class="font-label-code text-label-code uppercase text-tertiary/80">— payé(s)</span>
+        </div>
+        <div class="mt-space-sm h-2 w-full overflow-hidden rounded-full bg-surface-container-highest">
+          <div id="bar-occupes" class="h-full rounded-full bg-tertiary shadow-[0_0_12px_rgba(76,215,246,0.8)] transition-all duration-500" style="width:0%"></div>
+        </div>
+      </div>
+      <p class="flex items-center gap-1 font-body-sm text-body-sm text-on-surface-variant">
+        <span class="h-2 w-2 animate-ping rounded-full bg-tertiary"></span>
+        En stationnement actif
+      </p>
+    </div>
+
+    <div class="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg shadow-lg transition-all hover:shadow-[0_0_24px_rgba(245,158,11,0.2)]">
+      <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-amber-500/5 blur-2xl transition-all group-hover:bg-amber-500/15"></div>
+      <div class="flex items-start justify-between gap-space-sm">
+        <span class="font-body-sm text-body-sm font-medium text-on-surface-variant">Tickets à encaisser</span>
+        <span class="flex items-center gap-1 rounded-full bg-amber-400/10 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-amber-300">
+          <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> En attente borne
+        </span>
+      </div>
+      <div class="my-space-md flex flex-col">
+        <div class="flex items-baseline gap-space-xs">
+          <span id="stat-a-payer" class="font-metric-display text-metric-display tracking-tight text-amber-400">—</span>
+          <span id="stat-a-payer-sub" class="font-label-code text-label-code text-on-surface-variant">— ticket(s)</span>
+        </div>
+        <div class="mt-space-sm h-2 w-full overflow-hidden rounded-full bg-surface-container-highest">
+          <div id="bar-a-payer" class="h-full rounded-full bg-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.8)] transition-all duration-500" style="width:0%"></div>
+        </div>
+      </div>
+      <p class="font-body-sm text-body-sm text-on-surface-variant">Tickets non réglés en attente de sortie</p>
+    </div>
+
+    <div class="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg shadow-lg transition-all hover:shadow-[0_0_24px_rgba(192,193,255,0.25)]">
+      <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-primary/10 blur-2xl transition-all group-hover:bg-primary/20"></div>
+      <div class="flex items-start justify-between gap-space-sm">
+        <span class="font-body-sm text-body-sm font-medium text-on-surface-variant">Recette du jour</span>
+        <span id="stat-recette-badge" class="rounded-full bg-primary/20 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-primary">— paiement(s)</span>
+      </div>
+      <div class="my-space-md flex flex-col">
+        <span id="stat-recette" class="font-metric-display text-metric-display tracking-tight text-primary">—</span>
+        <div class="mt-space-sm h-2 w-full overflow-hidden rounded-full bg-surface-container-highest">
+          <div id="bar-recette" class="h-full rounded-full bg-primary shadow-[0_0_12px_rgba(192,193,255,0.8)] transition-all duration-500" style="width:0%"></div>
+        </div>
+      </div>
+      <p id="stat-recette-sub" class="font-body-sm text-body-sm text-on-surface-variant">— sortie(s) aujourd'hui</p>
+    </div>
+  </div>
+
+  <!-- CORPS -->
+  <div class="grid grid-cols-1 items-start gap-gutter xl:grid-cols-12">
+
+    <!-- TABLEAU + MATRICE -->
+    <div class="relative flex flex-col overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg shadow-xl xl:col-span-8">
+      <div class="flex flex-col justify-between gap-space-md pb-space-md sm:flex-row sm:items-center">
+        <div class="flex items-center gap-space-sm">
+          <h2 class="font-headline-sm text-headline-sm text-on-surface">Véhicules en stationnement actif</h2>
+          <span id="table-count" class="rounded-full bg-secondary/10 px-space-sm py-0.5 font-label-code text-label-code font-bold text-secondary">—</span>
+        </div>
+        <span class="flex items-center gap-1 font-label-sm text-label-sm text-outline">
+          <span class="material-symbols-outlined text-[16px]">sensors</span>
+          Flux HTTP temps réel
+        </span>
+      </div>
+
+      <div class="w-full overflow-x-auto">
+        <table class="w-full border-collapse text-left">
+          <thead>
+            <tr class="bg-surface-container font-label-code text-label-code uppercase tracking-wider text-on-surface-variant">
+              <th class="rounded-l-lg px-space-md py-space-sm">Ticket</th>
+              <th class="px-space-md py-space-sm">Plaque</th>
+              <th class="px-space-md py-space-sm">Entrée</th>
+              <th class="px-space-md py-space-sm">Durée</th>
+              <th class="px-space-md py-space-sm">Montant</th>
+              <th class="px-space-md py-space-sm">Statut</th>
+              <th class="rounded-r-lg px-space-md py-space-sm text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="table-presents" class="divide-y divide-surface-container-highest/20 font-body-sm text-body-sm text-on-surface">
+            <tr><td colspan="7" class="px-space-md py-space-xl text-center text-on-surface-variant">Chargement…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-space-lg border-t border-surface-container-highest/20 pt-space-md">
+        <div class="mb-space-sm flex flex-wrap items-center justify-between gap-space-sm">
+          <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Matrice des places (occupation réelle)</span>
+          <div class="flex items-center gap-space-md font-label-code text-label-code">
+            <span class="flex items-center gap-space-xs text-secondary"><span class="h-2 w-2 rounded-full bg-secondary"></span> Libre</span>
+            <span class="flex items-center gap-space-xs text-error"><span class="h-2 w-2 rounded-full bg-error"></span> Occupée</span>
+          </div>
+        </div>
+        <div id="slot-matrix" class="grid grid-cols-5 gap-space-xs sm:grid-cols-10"></div>
+      </div>
+    </div>
+
+    <!-- PANNEAU DROIT -->
+    <div class="flex flex-col gap-space-lg xl:col-span-4">
+
+      <div class="relative overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg shadow-xl">
+        <div class="flex items-center justify-between border-b border-surface-container-highest/20 pb-space-md">
+          <div class="flex items-center gap-space-xs">
+            <span class="material-symbols-outlined text-tertiary">developer_board</span>
+            <h3 class="font-headline-sm text-headline-sm text-on-surface">Statut Matériel</h3>
+          </div>
+          <span id="hw-global-badge" class="rounded-full bg-secondary/15 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-secondary">En ligne</span>
+        </div>
+
+        <div class="mt-space-md flex flex-col gap-space-md font-body-sm text-body-sm">
+          <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
+            <div class="flex items-center gap-space-sm">
+              <span id="hw-flask-dot" class="h-2.5 w-2.5 rounded-full bg-outline"></span>
+              <span class="font-medium text-on-surface">Serveur Flask</span>
+            </div>
+            <span id="hw-flask" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
+            <div class="flex items-center gap-space-sm">
+              <span id="hw-mysql-dot" class="h-2.5 w-2.5 rounded-full bg-outline"></span>
+              <span class="font-medium text-on-surface">Base MySQL</span>
+            </div>
+            <span id="hw-mysql" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
+            <div class="flex items-center gap-space-sm">
+              <span id="hw-borne-dot" class="h-2.5 w-2.5 rounded-full bg-outline"></span>
+              <div class="flex flex-col">
+                <span class="font-medium text-on-surface">Borne ESP32</span>
+                <span id="hw-borne-sub" class="font-label-sm text-label-sm text-outline">Aucun heartbeat</span>
+              </div>
+            </div>
+            <span id="hw-borne" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
+            <div class="flex items-center gap-space-sm">
+              <span class="h-2.5 w-2.5 rounded-full bg-secondary shadow-[0_0_8px_rgba(78,222,163,0.8)]"></span>
+              <span class="font-medium text-on-surface">Barrière</span>
+            </div>
+            <span class="font-label-code text-label-code font-semibold text-on-surface-variant">GPIO 25 · locale</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative flex flex-col overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-lg shadow-xl">
+        <div class="flex items-center justify-between border-b border-surface-container-highest/20 pb-space-sm">
+          <div class="flex items-center gap-space-xs">
+            <span class="material-symbols-outlined text-secondary">history</span>
+            <h3 class="font-headline-sm text-headline-sm text-on-surface">Dernières sorties</h3>
+          </div>
+          <span class="font-label-code text-label-code text-outline">Aujourd'hui</span>
+        </div>
+        <div id="list-sorties" class="mt-space-xs flex flex-col divide-y divide-surface-container-highest/20">
+          <div class="py-space-md text-center font-body-sm text-body-sm text-on-surface-variant">Chargement…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONSOLE -->
+  <div class="flex flex-col gap-space-xs rounded-xl border border-surface-container-high bg-surface-container-lowest p-space-md font-label-code text-label-code shadow-lg">
+    <div class="flex flex-wrap items-center justify-between gap-space-sm border-b border-surface-container-highest/20 pb-1 font-label-sm font-semibold text-outline">
+      <span class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[14px] text-tertiary">terminal</span>
+        CONSOLE JOURNAL SERVEUR (HTTP + MYSQL)
+      </span>
+      <span class="text-secondary">Flux continu</span>
+    </div>
+    <div id="console-log" class="flex max-h-32 flex-col gap-1 overflow-y-auto text-[11px] text-on-surface-variant">
+      <div><span class="text-outline">[…]</span> Chargement du journal…</div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+{% endblock %}

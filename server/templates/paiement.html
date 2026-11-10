@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Caisse{% endblock %}
+
+{% block content %}
+<section class="flex flex-col gap-space-md">
+
+  <!-- BANDEAU STATUT -->
+  <div class="flex flex-wrap items-center justify-between gap-space-md rounded-xl border border-outline-variant/30 bg-surface-container-low px-space-lg py-space-sm">
+    <div class="flex flex-wrap items-center gap-space-md">
+      <span class="h-3 w-3 animate-pulse rounded-full bg-secondary shadow-[0_0_12px_rgba(78,222,163,0.8)]"></span>
+      <span class="font-label-code text-label-code text-tertiary">STATION-CAISSE #01 • BORNE VISITEUR ACTIF</span>
+      <span class="hidden text-outline-variant sm:inline">|</span>
+      <span class="hidden font-body-sm text-body-sm text-on-surface-variant sm:inline">Mode démonstration pédagogique BTS CIEL</span>
+    </div>
+    <div class="flex items-center gap-space-md font-label-code text-label-code text-on-surface-variant">
+      <span class="flex items-center gap-space-xs text-secondary">
+        <span class="material-symbols-outlined text-[16px]">contactless</span> TPE Prêt
+      </span>
+      <span id="clock" class="text-tertiary">--:--:--</span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12">
+
+    <!-- COLONNE GAUCHE : CLAVIER TACTILE -->
+    <section class="relative flex flex-col gap-space-md overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container p-space-lg shadow-2xl lg:col-span-7">
+      <div class="pointer-events-none absolute -bottom-20 -right-20 h-64 w-64 rounded-full bg-tertiary/10 blur-3xl"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-space-sm">
+        <div class="flex items-center gap-space-md">
+          <span class="grid h-12 w-12 place-items-center rounded-xl bg-surface-container-high text-tertiary shadow-[0_0_15px_rgba(76,215,246,0.3)]">
+            <span class="material-symbols-outlined text-[28px]">pin</span>
+          </span>
+          <div>
+            <h2 class="font-headline-sm text-headline-sm text-on-surface">Borne de Paiement Tactile</h2>
+            <p class="font-body-sm text-body-sm text-on-surface-variant">Saisissez les 4 chiffres imprimés sur votre ticket d'entrée</p>
+          </div>
+        </div>
+        <span class="hidden items-center gap-space-xs rounded-full bg-surface-container-highest px-space-sm py-space-xs font-label-sm text-label-sm text-tertiary sm:flex">
+          <span class="material-symbols-outlined text-[14px]">touch_app</span> Écran Tactile Kiosk
+        </span>
+      </div>
+
+      <!-- AFFICHEUR 4 CHIFFRES -->
+      <div class="relative flex flex-col items-center justify-center gap-space-md overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-inner">
+        <div class="absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-tertiary to-transparent opacity-75"></div>
+
+        <div class="flex w-full items-center justify-between px-space-xs font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">
+          <span>Matricule Ticket</span>
+          <span id="pin-status-label" class="text-tertiary">Saisie active (0/4)</span>
+        </div>
+
+        <div class="my-space-xs flex items-center justify-center gap-space-md sm:gap-space-lg">
+          {% for i in range(4) %}
+          <div id="digit-box-{{ i }}"
+               class="flex h-20 w-16 items-center justify-center rounded-xl bg-surface-container-low font-metric-display text-metric-display text-tertiary opacity-40 shadow-[0_0_15px_rgba(76,215,246,0.2)] transition-all duration-200 sm:h-24 sm:w-20">
+            <span id="digit-val-{{ i }}"></span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="flex items-center gap-space-xs font-label-code text-label-code text-on-surface-variant">
+          <span class="h-2 w-2 rounded-full bg-secondary"></span>
+          <span id="pin-caption">Saisissez votre code ticket</span>
+        </div>
+
+        <p id="pin-error" class="hidden text-center font-body-sm text-body-sm text-error"></p>
+      </div>
+
+      <!-- CLAVIER VIRTUEL -->
+      <div class="mt-space-xs grid select-none grid-cols-3 gap-space-sm sm:gap-space-md">
+        <button type="button" onclick="appendPin('1')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">1</button>
+        <button type="button" onclick="appendPin('2')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">2</button>
+        <button type="button" onclick="appendPin('3')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">3</button>
+        <button type="button" onclick="appendPin('4')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">4</button>
+        <button type="button" onclick="appendPin('5')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">5</button>
+        <button type="button" onclick="appendPin('6')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">6</button>
+        <button type="button" onclick="appendPin('7')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">7</button>
+        <button type="button" onclick="appendPin('8')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">8</button>
+        <button type="button" onclick="appendPin('9')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">9</button>
+
+        <button type="button" onclick="backspacePin()" class="flex h-14 items-center justify-center gap-space-xs rounded-xl bg-error-container/40 font-headline-sm text-headline-sm text-error shadow-md transition-all duration-150 hover:bg-error-container active:scale-95 sm:h-16">
+          <span class="material-symbols-outlined text-[22px]">backspace</span>
+          <span class="hidden font-body-sm text-body-sm font-semibold sm:inline">Effacer</span>
+        </button>
+        <button type="button" onclick="appendPin('0')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">0</button>
+        <button type="button" onclick="validateCurrentTicket()" class="flex h-14 items-center justify-center gap-space-xs rounded-xl bg-secondary font-headline-sm text-headline-sm text-on-secondary shadow-[0_0_20px_rgba(78,222,163,0.4)] transition-all duration-150 hover:bg-secondary-fixed active:scale-95 sm:h-16">
+          <span class="material-symbols-outlined text-[24px]">check_circle</span>
+          <span class="hidden font-body-sm text-body-sm font-semibold sm:inline">OK</span>
+        </button>
+      </div>
+
+      <div class="mt-space-sm flex flex-col items-start justify-between gap-space-sm rounded-xl bg-surface-container-low p-space-md sm:flex-row sm:items-center">
+        <div class="flex items-center gap-space-xs font-label-code text-label-code text-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px] text-primary">science</span>
+          <span>Sur la borne ESP32 :</span>
+        </div>
+        <p class="font-body-sm text-body-sm text-on-surface-variant">
+          appuyez sur <strong class="text-tertiary">*</strong> pour créer un ticket.
+          Le code reste affiché <strong class="text-on-surface">10 secondes</strong> sur les LCD.
+        </p>
+      </div>
+    </section>
+
+    <!-- COLONNE DROITE : JUSTIFICATIF -->
+    <section class="flex flex-col gap-space-md lg:col-span-5">
+      <div class="relative flex flex-col gap-space-md overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container p-space-lg shadow-2xl">
+        <div class="absolute left-0 right-0 top-0 h-1 bg-gradient-to-r from-primary via-tertiary to-secondary"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-space-sm pb-space-sm">
+          <div class="flex items-center gap-space-sm">
+            <span class="material-symbols-outlined text-[24px] text-secondary">receipt_long</span>
+            <div>
+              <h3 class="font-headline-sm text-headline-sm text-on-surface">JUSTIFICATIF DIGITAL</h3>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">TICKET DE STATIONNEMENT HORODATÉ</span>
+            </div>
+          </div>
+          <span id="receipt-status-badge" class="rounded-lg bg-surface-container-high px-space-sm py-space-xs font-label-code text-label-code text-on-surface-variant">
+            EN ATTENTE
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between rounded-lg bg-surface-container-lowest px-space-md py-space-xs">
+          <div class="flex items-center gap-space-xs font-label-code text-label-code text-primary">
+            <span class="material-symbols-outlined text-[16px]">speed</span>
+            <span>BTS CIEL IoT Acceleration</span>
+          </div>
+          <span class="font-label-sm text-label-sm text-on-surface-variant">
+            {% if config.ACCELERATION_TEMPS|int == 60 %}1 s réelle = 1 min parking{% elif config.ACCELERATION_TEMPS|int == 1 %}Temps réel{% else %}×{{ config.ACCELERATION_TEMPS }}{% endif %}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-space-xs rounded-xl bg-surface-container-low p-space-sm text-center">
+          <div class="flex flex-col">
+            <span class="font-label-sm text-label-sm text-on-surface-variant">TICKET ID</span>
+            <span id="receipt-ticket-id" class="font-label-code text-label-code font-bold text-tertiary">#TK-—-</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label-sm text-label-sm text-on-surface-variant">STATUT</span>
+            <span id="receipt-state" class="font-label-code text-label-code font-bold text-secondary">—</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label-sm text-label-sm text-on-surface-variant">PLAQUE</span>
+            <span id="receipt-plate" class="font-label-code text-label-code font-bold text-on-surface">—</span>
+          </div>
+        </div>
+
+        <div class="space-y-space-xs rounded-xl bg-surface-container-low p-space-md font-body-sm text-body-sm">
+          <div class="flex items-center justify-between text-on-surface-variant">
+            <span>Heure d'entrée :</span>
+            <span id="receipt-entry-time" class="font-label-code text-label-code text-on-surface">—</span>
+          </div>
+          <div class="flex items-center justify-between text-on-surface-variant">
+            <span>Heure de règlement :</span>
+            <span id="receipt-pay-time" class="font-label-code text-label-code text-on-surface">—</span>
+          </div>
+          <div class="flex items-center justify-between pt-space-xs font-semibold text-on-surface">
+            <span class="flex items-center gap-space-xs">
+              <span class="material-symbols-outlined text-[16px] text-tertiary">schedule</span>
+              Durée stationnée :
+            </span>
+            <span id="receipt-duration" class="font-label-code text-label-code text-tertiary">—</span>
+          </div>
+        </div>
+
+        <div class="space-y-space-xs px-space-xs font-body-sm text-body-sm text-on-surface-variant">
+          <div class="flex items-center justify-between">
+            <span>{{ config.GRATUIT_MINUTES }} premières minutes</span>
+            <span id="receipt-base-fee" class="font-label-code text-label-code text-on-surface">0,00 €</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Stationnement facturé</span>
+            <span id="receipt-extra-fee" class="font-label-code text-label-code text-on-surface">—</span>
+          </div>
+          <div class="flex items-center justify-between text-outline">
+            <span>Dont TVA appliquée (20 %)</span>
+            <span id="receipt-tva" class="font-label-code text-label-code">—</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between rounded-xl bg-surface-container-lowest p-space-md shadow-[0_0_25px_rgba(78,222,163,0.15)]">
+          <div class="flex flex-col">
+            <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary">Montant Total TTC</span>
+            <span class="font-body-sm text-body-sm text-on-surface-variant">{{ '%g'|format(config.TARIF_HORAIRE_CENTS / 100) }} € / heure entamée</span>
+          </div>
+          <span id="receipt-total" class="font-metric-display text-metric-display tracking-tight text-secondary">—</span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-space-xs rounded-lg bg-surface-container-low px-space-sm py-space-xs font-label-sm text-label-sm text-on-surface-variant">
+          <span class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px] text-primary">credit_card</span> CB / Sans Contact</span>
+          <span class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px] text-tertiary">contactless</span> NFC</span>
+          <span class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px] text-secondary">smartphone</span> Mobile</span>
+        </div>
+
+        <button id="pay-button" type="button" disabled
+                class="flex h-14 w-full items-center justify-center gap-space-md rounded-xl bg-secondary font-headline-sm text-headline-sm text-on-secondary shadow-[0_0_25px_rgba(78,222,163,0.5)] transition-all duration-200 hover:bg-secondary-fixed active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none sm:h-16">
+          <span class="material-symbols-outlined text-[28px]">payments</span>
+          <span id="pay-button-label">SAISISSEZ UN TICKET</span>
+        </button>
+
+        <div id="receipt-notice" class="flex items-start gap-space-sm rounded-lg bg-surface-container-low p-space-sm font-body-sm text-body-sm text-outline">
+          <span class="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-tertiary">info</span>
+          <span>Le paiement est <strong class="text-on-surface">simulé</strong> : aucun débit réel. Le ticket passe simplement au statut « payé » dans MySQL.</span>
+        </div>
+
+        <button type="button" onclick="callIntercom()"
+                class="flex w-full items-center justify-center gap-space-sm rounded-xl bg-surface-container-high px-space-md py-space-sm font-body-sm text-body-sm text-on-surface-variant transition-all hover:bg-surface-bright hover:text-on-surface">
+          <span class="material-symbols-outlined text-[18px] text-error">headset_mic</span>
+          Besoin d'aide ? Appeler l'interphone d'assistance
+        </button>
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- MODALE DE PAIEMENT -->
+<div id="payment-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-surface-container-lowest/80 p-gutter backdrop-blur-md">
+  <div class="relative flex w-full max-w-md flex-col items-center gap-space-md overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container p-space-xl text-center shadow-2xl">
+    <div class="flex h-16 w-16 items-center justify-center rounded-full bg-secondary/20 text-secondary shadow-[0_0_20px_rgba(78,222,163,0.5)]">
+      <span class="material-symbols-outlined text-[40px]">check_circle</span>
+    </div>
+    <h4 class="font-headline-md text-headline-md text-on-surface">Paiement validé avec succès</h4>
+    <p class="font-body-md text-body-md text-on-surface-variant">
+      Ticket <strong id="modal-ticket-id" class="text-tertiary">#TK-—-</strong> débloqué pour la sortie.
+    </p>
+    <div class="w-full space-y-space-xs rounded-xl bg-surface-container-lowest p-space-md text-left font-label-code text-label-code text-on-surface-variant">
+      <div class="flex justify-between"><span>Montant encaissé :</span><span id="modal-amount" class="text-secondary">—</span></div>
+      <div class="flex justify-between"><span>Barrière :</span><span class="text-secondary">SORTIE AUTORISÉE</span></div>
+      <div class="flex justify-between"><span>Prochaine étape :</span><span class="text-tertiary">Saisir le code à la borne</span></div>
+    </div>
+    <p id="modal-message" class="font-body-sm text-body-sm text-on-surface-variant">Présentez-vous à la borne de sortie avec votre code.</p>
+    <div class="flex w-full flex-col gap-space-sm sm:flex-row">
+      <button type="button" onclick="closeModal()"
+              class="flex-1 rounded-xl bg-primary py-space-md font-headline-sm text-headline-sm text-on-primary transition-all hover:bg-primary-container">
+        Terminer
+      </button>
+      <button type="button" onclick="nouveauTicket()"
+              class="flex-1 rounded-xl border border-outline-variant/40 bg-surface-container-high py-space-md font-body-sm text-body-sm font-semibold text-on-surface transition-all hover:border-tertiary/50 hover:text-tertiary">
+        Nouveau ticket
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='paiement.js') }}" defer></script>
+{% endblock %}

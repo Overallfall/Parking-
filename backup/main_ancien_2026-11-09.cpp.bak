@@ -1,0 +1,243 @@
+#include <Arduino.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <Keypad.h>
+
+// ====================================================================
+//                 MINI-PROJET PARKING INTELLIGENT
+//          MISSION 7 : DÉMONSTRATION COMPLÈTE AVEC EFFET WAOUH
+// ====================================================================
+
+// --- 1. CONFIGURATION DES ECRANS (DOUBLE BUS I2C MATERIEL) ---
+// Grand écran 20x4 (SORTIE) sur Bus 0 (D21 = SDA, D22 = SCL)
+LiquidCrystal_I2C lcdSortie(0x27, 20, 4, &Wire);
+
+// Petit écran 16x2 (ENTREE) sur Bus 1 (D32 = SDA, D33 = SCL)
+TwoWire I2C_Entree = TwoWire(1);
+LiquidCrystal_I2C lcdEntree(0x27, 16, 2, &I2C_Entree);
+
+// --- 2. BOUTON POUSSOIR ENTREE ---
+const int buttonPin = 26;
+int lastButtonState = HIGH;
+
+// --- 3. BARRIERE (LED ou relais) ---
+const int PIN_BARRIERE = 25;
+
+// --- 4. CLAVIER MATRICIEL 4x3 (12 TOUCHES) ---
+const byte ROWS = 4;
+const byte COLS = 3;
+char keys[ROWS][COLS] = {
+  {'#','0','*'},
+  {'9','8','7'},
+  {'6','5','4'},
+  {'3','2','1'}
+};
+byte rowPins[ROWS] = {19, 18, 5, 4};
+byte colPins[COLS] = {13, 12, 14};
+Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
+
+// ====================================================================
+// MÉMOIRE COMMUNE & VARIABLES DU SCÉNARIO
+// ====================================================================
+int ticketActuel = 0;              // Mémorise le ticket généré à l'entrée
+String codeSaisi = "";             // Mémorise la saisie clavier à la sortie
+int positionCurseurSortie = 8;     // Position après "Ticket: " (8 caractères)
+
+// Gestion du compte à rebours de l'écran d'entrée (20 secondes)
+bool entreeActive = false;
+unsigned long finAffichageEntreeMs = 0;
+const unsigned long DUREE_AFFICHAGE_ENTREE_MS = 20000; // 20 secondes
+
+// ====================================================================
+// FONCTIONS DE RÉINITIALISATION DES ÉCRANS
+// ====================================================================
+void resetEcranEntree() {
+  entreeActive = false;
+  lcdEntree.clear();
+  lcdEntree.setCursor(0, 0);
+  lcdEntree.print("Borne d'entree");
+  lcdEntree.setCursor(0, 1);
+  lcdEntree.print("Appuyez sur *");
+}
+
+void resetEcranSortie() {
+  lcdSortie.clear();
+  lcdSortie.setCursor(0, 0);
+  lcdSortie.print("Borne de Sortie");
+  lcdSortie.setCursor(0, 1);
+  lcdSortie.print("Ticket: ____");
+  lcdSortie.setCursor(0, 2);
+  lcdSortie.print("Tapez vos 4 chiffres");
+  lcdSortie.setCursor(0, 3);
+  lcdSortie.print("(*:efface  #:valide)");
+
+  codeSaisi = "";
+  positionCurseurSortie = 8;
+}
+
+// ====================================================================
+// ACTION : DÉLIVRANCE DU TICKET À L'ENTRÉE
+// ====================================================================
+void delivrerTicketEntree() {
+  Serial.println("\n--- [ENTREE] NOUVELLE DEMANDE DE TICKET ---");
+
+  lcdEntree.clear();
+  lcdEntree.setCursor(0, 0);
+  lcdEntree.print("Edition ticket..");
+  delay(600);
+
+  // 1. Génération du code aléatoire à 4 chiffres (1000 à 9999)
+  ticketActuel = random(1000, 10000);
+  Serial.printf("[ENTREE] Ticket genere et memorise : %d\n", ticketActuel);
+
+  // 2. Affichage sur le petit écran
+  lcdEntree.clear();
+  lcdEntree.setCursor(0, 0);
+  lcdEntree.printf("Ticket: %d", ticketActuel);
+  lcdEntree.setCursor(0, 1);
+  lcdEntree.print("Barriere ouverte");
+
+  // 3. Déclenchement du compte à rebours de 20 secondes SANS bloquer le clavier
+  entreeActive = true;
+  finAffichageEntreeMs = millis() + DUREE_AFFICHAGE_ENTREE_MS;
+
+  // 4. Barrière d'entrée (brève impulsion LED)
+  digitalWrite(PIN_BARRIERE, HIGH);
+  delay(500);
+  digitalWrite(PIN_BARRIERE, LOW);
+}
+
+// ====================================================================
+// SETUP
+// ====================================================================
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("\n=======================================================");
+  Serial.println("  MISSION 7 : DEMONSTRATION COMPLETE 'EFFET WAOUH'    ");
+  Serial.println("  Validation Sortie -> Effacement immediat Entree     ");
+  Serial.println("=======================================================");
+
+  pinMode(buttonPin, INPUT_PULLUP);
+  pinMode(PIN_BARRIERE, OUTPUT);
+  digitalWrite(PIN_BARRIERE, LOW);
+
+  // Initialisation écran Sortie (20x4 sur D21/D22)
+  Wire.begin(21, 22);
+  lcdSortie.init();
+  lcdSortie.backlight();
+  resetEcranSortie();
+
+  // Initialisation écran Entrée (16x2 sur D32/D33)
+  I2C_Entree.begin(32, 33);
+  lcdEntree.init();
+  lcdEntree.backlight();
+  resetEcranEntree();
+
+  Serial.println("Systeme pret pour la demonstration !");
+}
+
+// ====================================================================
+// LOOP PRINCIPALE
+// ====================================================================
+void loop() {
+  // ------------------------------------------------------------------
+  // 1. SURVEILLANCE DU DÉLAI D'AFFICHAGE DE L'ENTRÉE (20 secondes)
+  //    Si personne ne valide à la sortie au bout de 20s, l'entrée s'efface
+  // ------------------------------------------------------------------
+  if (entreeActive && millis() >= finAffichageEntreeMs) {
+    Serial.println("[ENTREE] Delai de 20s expire -> Remise au repos");
+    resetEcranEntree();
+  }
+
+  // ------------------------------------------------------------------
+  // 2. DÉCLENCHEMENT ENTRÉE VIA LE BOUTON POUSSOIR PHYSIQUE (SI CÂBLÉ)
+  // ------------------------------------------------------------------
+  int buttonState = digitalRead(buttonPin);
+  if (buttonState == LOW && lastButtonState == HIGH) {
+    delivrerTicketEntree();
+  }
+  lastButtonState = buttonState;
+
+  // ------------------------------------------------------------------
+  // 3. GESTION DU CLAVIER (TOUCHES ENTRÉE & SORTIE)
+  // ------------------------------------------------------------------
+  char key = keypad.getKey();
+  if (key) {
+    // --- CAS A : TOUCHE '*' ---
+    if (key == '*') {
+      if (codeSaisi.length() > 0) {
+        // Si on tapait un code à la sortie -> on efface la saisie
+        Serial.println("[SORTIE] Saisie annulee");
+        resetEcranSortie();
+      } else {
+        // Si aucun chiffre n'est tapé -> '*' sert de bouton pour l'entrée
+        delivrerTicketEntree();
+      }
+    }
+
+    // --- CAS B : TOUCHE '#' (VALIDATION DE LA SORTIE) ---
+    else if (key == '#') {
+      Serial.printf("\n--- [SORTIE] VERIFICATION DU CODE SAISI : '%s' ---\n", codeSaisi.c_str());
+
+      // Vérification 1 : Le code correspond-il au ticket en cours ?
+      if (codeSaisi.toInt() == ticketActuel && ticketActuel != 0) {
+        Serial.println("[SORTIE] SUCCES : Paiement valide !");
+
+        // Affichage confirmation sortie
+        lcdSortie.setCursor(0, 2);
+        lcdSortie.print("Paiement OK !   ");
+        lcdSortie.setCursor(0, 3);
+        lcdSortie.print("Barriere ouverte");
+
+        // Ouverture de la barrière
+        digitalWrite(PIN_BARRIERE, HIGH);
+
+        // ==============================================================
+        //  L'EFFET WAOUH : ON EFFACE L'ÉCRAN D'ENTRÉE IMMÉDIATEMENT !
+        //  Même s'il restait 15 secondes d'affichage, il se réinitialise
+        // ==============================================================
+        Serial.println("[WAOUH] Effacement immediat du petit ecran d'entree !");
+        resetEcranEntree();
+        ticketActuel = 0; // Le ticket est consommé (ne peut plus resservir)
+
+        delay(3000); // 3 secondes barrière ouverte
+        digitalWrite(PIN_BARRIERE, LOW);
+        resetEcranSortie();
+      }
+      // Vérification 2 : Ticket déjà utilisé / payé
+      else if (ticketActuel == 0 && codeSaisi.length() == 4) {
+        Serial.println("[SORTIE] REFUS : Ticket deja utilise ou aucun ticket actif !");
+        lcdSortie.setCursor(0, 2);
+        lcdSortie.print("TICKET DEJA PAYE");
+        lcdSortie.setCursor(0, 3);
+        lcdSortie.print("SORTIE REFUSEE !");
+        delay(2500);
+        resetEcranSortie();
+      }
+      // Vérification 3 : Mauvais code
+      else {
+        Serial.println("[SORTIE] ERREUR : Code incorrect !");
+        lcdSortie.setCursor(0, 2);
+        lcdSortie.print("Code Invalide ! ");
+        lcdSortie.setCursor(0, 3);
+        lcdSortie.print("Reessayez...    ");
+        delay(2000);
+        resetEcranSortie();
+      }
+    }
+
+    // --- CAS C : CHIFFRES (0 à 9) POUR LA SAISIE SORTIE ---
+    else if (key >= '0' && key <= '9' && codeSaisi.length() < 4) {
+      codeSaisi += key;
+
+      // Affichage direct du chiffre tapé à l'écran
+      lcdSortie.setCursor(positionCurseurSortie, 1);
+      lcdSortie.print(key);
+      positionCurseurSortie++;
+
+      Serial.print("Chiffre: ");
+      Serial.println(key);
+    }
+  }
+}

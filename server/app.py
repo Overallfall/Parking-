@@ -1,0 +1,525 @@
+"""Serveur du parking intelligent (BTS CIEL).
+
+Roles :
+  - API JSON pour la borne ESP32 (entree, sortie, etat)
+  - page "caisse" pour le client (paiement du ticket)
+  - page "supervision" pour le gerant (temps reel + historique)
+
+Lancement :  python app.py
+"""
+
+import os
+import re
+from datetime import datetime
+
+import pymysql
+from flask import Flask, jsonify, render_template, request
+
+from config import Config
+from db import close_db, get_db
+from parking import (
+    calculer_tarif,
+    dernier_ticket,
+    enrichir_ticket,
+    generer_code,
+    journaliser,
+    places_libres,
+    trouver_ticket_actif,
+)
+
+app = Flask(__name__)
+app.config.from_object(Config)
+app.teardown_appcontext(close_db)
+
+CODE_RE = re.compile(r"^\d{4}$")
+
+
+# ====================================================================
+#  OUTILS
+# ====================================================================
+def _api_autorisee():
+    """Cle partagee avec l'ESP32. Desactivee si API_KEY est vide."""
+    cle_attendue = app.config["API_KEY"]
+    if not cle_attendue:
+        return True
+    return request.headers.get("X-API-Key", "") == cle_attendue
+
+
+def _refus_cle():
+    return jsonify({"ok": False, "motif": "CLE_API_INVALIDE"}), 401
+
+
+def _code_depuis_requete():
+    donnees = request.get_json(silent=True) or {}
+    return str(donnees.get("code", "")).strip()
+
+
+def _lire_borne(db):
+    """Etat de la borne ESP32 (heartbeat toutes les 30 s cote firmware)."""
+    try:
+        with db.cursor() as cur:
+            cur.execute("SELECT * FROM borne_etat WHERE id = 1")
+            ligne = cur.fetchone()
+    except pymysql.MySQLError:
+        return {"disponible": False, "en_ligne": False, "derniere_vue": None}
+
+    if not ligne:
+        return {
+            "disponible": True,
+            "en_ligne": False,
+            "derniere_vue": None,
+            "ip": None,
+            "rssi": None,
+            "uptime_s": None,
+        }
+
+    age = max(0, int((datetime.now() - ligne["derniere_vue"]).total_seconds()))
+    return {
+        "disponible": True,
+        "en_ligne": age <= 90,
+        "derniere_vue": _iso(ligne["derniere_vue"]),
+        "age_secondes": age,
+        "ip": ligne["ip"],
+        "rssi": ligne["rssi"],
+        "uptime_s": ligne["uptime_s"],
+    }
+
+
+def _iso(valeur):
+    return valeur.isoformat(timespec="seconds") if valeur else None
+
+
+# ====================================================================
+#  PAGES WEB
+# ====================================================================
+@app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.get("/paiement")
+def paiement():
+    return render_template("paiement.html")
+
+
+@app.get("/dashboard")
+def dashboard():
+    return render_template("dashboard.html")
+
+
+# ====================================================================
+#  API BORNE ESP32
+# ====================================================================
+@app.post("/api/entree")
+def api_entree():
+    """Delivre un ticket et renvoie son code a la borne d'entree."""
+    if not _api_autorisee():
+        return _refus_cle()
+
+    donnees = request.get_json(silent=True) or {}
+    plaque = (donnees.get("plaque") or "").strip()[:20] or None
+
+    db = get_db()
+    libres = places_libres(db, app.config["CAPACITE"])
+
+    if libres <= 0:
+        journaliser(db, "entree_refusee", "Parking complet")
+        db.commit()
+        return jsonify(
+            {
+                "ok": False,
+                "motif": "PARKING_PLEIN",
+                "message": "Parking complet",
+                "places_libres": 0,
+                "capacite": app.config["CAPACITE"],
+            }
+        )
+
+    code = generer_code(db)
+    with db.cursor() as cur:
+        cur.execute(
+            "INSERT INTO tickets (code, plaque, entree, statut) "
+            "VALUES (%s, %s, %s, 'en_cours')",
+            (code, plaque, datetime.now()),
+        )
+        ticket_id = cur.lastrowid
+
+    journaliser(db, "entree", f"Ticket {code} delivre", ticket_id=ticket_id, code=code)
+    db.commit()
+
+    return jsonify(
+        {
+            "ok": True,
+            "ticket": {
+                "id": ticket_id,
+                "code": code,
+                "plaque": plaque,
+                "statut": "en_cours",
+            },
+            "places_libres": libres - 1,
+            "capacite": app.config["CAPACITE"],
+        }
+    )
+
+
+@app.post("/api/sortie/verifier")
+def api_sortie_verifier():
+    """Verifie un ticket. La barriere ne s'ouvre que si le serveur autorise."""
+    if not _api_autorisee():
+        return _refus_cle()
+
+    code = _code_depuis_requete()
+    if not CODE_RE.match(code):
+        return jsonify({"autorise": False, "motif": "CODE_INVALIDE"}), 400
+
+    db = get_db()
+    ticket = trouver_ticket_actif(db, code)
+    maintenant = datetime.now()
+
+    # --- Ticket inconnu ou deja sorti ---
+    if ticket is None:
+        ancien = dernier_ticket(db, code)
+        motif = "DEJA_SORTI" if ancien else "TICKET_INCONNU"
+        journaliser(db, "sortie_refusee", f"Ticket {code} : {motif}", code=code)
+        db.commit()
+        return jsonify(
+            {
+                "autorise": False,
+                "motif": motif,
+                "ticket": enrichir_ticket(ancien, app.config, maintenant),
+            }
+        )
+
+    tarif = calculer_tarif(ticket["entree"], maintenant, app.config)
+
+    # --- Ticket encore a payer ---
+    if ticket["statut"] == "en_cours" and tarif["montant_cents"] > 0:
+        journaliser(
+            db,
+            "sortie_refusee",
+            f"Ticket {code} non paye ({tarif['montant_cents']} cents)",
+            ticket_id=ticket["id"],
+            code=code,
+        )
+        db.commit()
+        return jsonify(
+            {
+                "autorise": False,
+                "motif": "NON_PAYE",
+                "montant_cents": tarif["montant_cents"],
+                "montant_euros": tarif["montant_euros"],
+                "duree_minutes": tarif["duree_minutes"],
+                "ticket": enrichir_ticket(ticket, app.config, maintenant),
+            }
+        )
+
+    # --- Autorisation : on cloture le ticket ---
+    with db.cursor() as cur:
+        cur.execute(
+            "UPDATE tickets SET statut = 'sorti', sortie = %s, montant_cents = %s "
+            "WHERE id = %s",
+            (maintenant, tarif["montant_cents"], ticket["id"]),
+        )
+
+    journaliser(
+        db,
+        "sortie",
+        f"Ticket {code} sorti ({tarif['montant_cents']} cents)",
+        ticket_id=ticket["id"],
+        code=code,
+    )
+    db.commit()
+
+    return jsonify(
+        {
+            "autorise": True,
+            "motif": "OK",
+            "montant_cents": tarif["montant_cents"],
+            "montant_euros": tarif["montant_euros"],
+            "duree_minutes": tarif["duree_minutes"],
+            "places_libres": places_libres(db, app.config["CAPACITE"]),
+            "ticket": enrichir_ticket(ticket, app.config, maintenant),
+        }
+    )
+
+
+# ====================================================================
+#  API CAISSE / SUPERVISION
+# ====================================================================
+@app.get("/api/ticket/<code>")
+def api_ticket(code):
+    """Consultation d'un ticket par la page de paiement."""
+    code = code.strip()
+    if not CODE_RE.match(code):
+        return jsonify({"ok": False, "motif": "CODE_INVALIDE"}), 400
+
+    db = get_db()
+    ticket = trouver_ticket_actif(db, code)
+
+    if ticket is None:
+        ancien = dernier_ticket(db, code)
+        if ancien:
+            return jsonify(
+                {
+                    "ok": False,
+                    "motif": "DEJA_SORTI",
+                    "ticket": enrichir_ticket(ancien, app.config),
+                }
+            )
+        return jsonify({"ok": False, "motif": "TICKET_INTROUVABLE"})
+
+    return jsonify({"ok": True, "ticket": enrichir_ticket(ticket, app.config)})
+
+
+@app.post("/api/paiement")
+def api_paiement():
+    """Encaissement simule : passe le ticket de 'en_cours' a 'paye'."""
+    code = _code_depuis_requete()
+    if not CODE_RE.match(code):
+        return jsonify({"ok": False, "motif": "CODE_INVALIDE"}), 400
+
+    db = get_db()
+    ticket = trouver_ticket_actif(db, code)
+
+    if ticket is None:
+        ancien = dernier_ticket(db, code)
+        motif = "DEJA_SORTI" if ancien else "TICKET_INTROUVABLE"
+        return jsonify(
+            {
+                "ok": False,
+                "motif": motif,
+                "ticket": enrichir_ticket(ancien, app.config),
+            }
+        )
+
+    if ticket["statut"] == "paye":
+        return jsonify(
+            {
+                "ok": False,
+                "motif": "DEJA_PAYE",
+                "ticket": enrichir_ticket(ticket, app.config),
+            }
+        )
+
+    maintenant = datetime.now()
+    tarif = calculer_tarif(ticket["entree"], maintenant, app.config)
+
+    with db.cursor() as cur:
+        cur.execute(
+            "UPDATE tickets SET statut = 'paye', paye_le = %s, montant_cents = %s "
+            "WHERE id = %s",
+            (maintenant, tarif["montant_cents"], ticket["id"]),
+        )
+
+    journaliser(
+        db,
+        "paiement",
+        f"Ticket {code} paye ({tarif['montant_cents']} cents)",
+        ticket_id=ticket["id"],
+        code=code,
+    )
+    db.commit()
+
+    ticket["statut"] = "paye"
+    ticket["paye_le"] = maintenant
+    ticket["montant_cents"] = tarif["montant_cents"]
+
+    return jsonify(
+        {
+            "ok": True,
+            "motif": "PAYE",
+            "montant_cents": tarif["montant_cents"],
+            "montant_euros": tarif["montant_euros"],
+            "message": "Paiement enregistre. Presentez-vous a la borne de sortie.",
+            "ticket": enrichir_ticket(ticket, app.config, maintenant),
+        }
+    )
+
+
+@app.get("/api/etat")
+def api_etat():
+    """Instantane pour le tableau de bord du gerant."""
+    db = get_db()
+    cfg = app.config
+    maintenant = datetime.now()
+
+    with db.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM tickets WHERE statut IN ('en_cours', 'paye') "
+            "ORDER BY entree DESC"
+        )
+        presents = [enrichir_ticket(t, cfg, maintenant) for t in cur.fetchall()]
+
+        cur.execute(
+            "SELECT COALESCE(SUM(montant_cents), 0) AS cents "
+            "FROM tickets WHERE paye_le >= CURDATE()"
+        )
+        # PyMySQL renvoie un Decimal : on force un entier pour le JSON.
+        recette = int(cur.fetchone()["cents"])
+
+        cur.execute(
+            "SELECT COUNT(*) AS n FROM tickets WHERE DATE(sortie) = CURDATE()"
+        )
+        sorties_jour = cur.fetchone()["n"]
+
+        cur.execute(
+            "SELECT COUNT(*) AS n FROM tickets WHERE DATE(entree) = CURDATE()"
+        )
+        entrees_jour = cur.fetchone()["n"]
+
+        cur.execute(
+            "SELECT COUNT(*) AS n FROM tickets WHERE paye_le >= CURDATE()"
+        )
+        paiements_jour = cur.fetchone()["n"]
+
+    occupes = len(presents)
+    borne = _lire_borne(db)
+
+    return jsonify(
+        {
+            "ok": True,
+            "serveur": maintenant.isoformat(timespec="seconds"),
+            "capacite": cfg["CAPACITE"],
+            "occupes": occupes,
+            "libres": max(0, cfg["CAPACITE"] - occupes),
+            "a_payer": sum(1 for t in presents if t["statut"] == "en_cours"),
+            "payes_en_attente": sum(1 for t in presents if t["statut"] == "paye"),
+            "recette_jour_cents": recette,
+            "sorties_jour": sorties_jour,
+            "entrees_jour": entrees_jour,
+            "paiements_jour": paiements_jour,
+            "tarif_horaire_cents": cfg["TARIF_HORAIRE_CENTS"],
+            "gratuit_minutes": cfg["GRATUIT_MINUTES"],
+            "acceleration_temps": cfg["ACCELERATION_TEMPS"],
+            "borne": borne,
+            "tickets_presents": presents,
+        }
+    )
+
+
+@app.get("/api/historique")
+def api_historique():
+    limite = request.args.get("limit", default=30, type=int)
+    limite = max(1, min(limite, 200))
+
+    db = get_db()
+    with db.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM tickets WHERE sortie IS NOT NULL "
+            "ORDER BY sortie DESC LIMIT %s",
+            (limite,),
+        )
+        tickets = [enrichir_ticket(t, app.config) for t in cur.fetchall()]
+
+    return jsonify({"ok": True, "tickets": tickets})
+
+
+@app.get("/api/evenements")
+def api_evenements():
+    """Journal recent pour la console de telemetrie du dashboard."""
+    limite = request.args.get("limit", default=10, type=int)
+    limite = max(1, min(limite, 50))
+
+    db = get_db()
+    with db.cursor() as cur:
+        cur.execute(
+            "SELECT type, code, message, cree_le FROM evenements "
+            "ORDER BY id DESC LIMIT %s",
+            (limite,),
+        )
+        lignes = cur.fetchall()
+
+    return jsonify(
+        {
+            "ok": True,
+            "evenements": [
+                {
+                    "type": ligne["type"],
+                    "code": ligne["code"],
+                    "message": ligne["message"],
+                    "cree_le": _iso(ligne["cree_le"]),
+                }
+                for ligne in lignes
+            ],
+        }
+    )
+
+
+@app.post("/api/borne/heartbeat")
+def api_borne_heartbeat():
+    """Signe de vie de l'ESP32 (toutes les 30 s)."""
+    if not _api_autorisee():
+        return _refus_cle()
+
+    donnees = request.get_json(silent=True) or {}
+    ip = (donnees.get("ip") or "").strip()[:45] or None
+
+    try:
+        rssi = int(donnees.get("rssi")) if donnees.get("rssi") is not None else None
+    except (TypeError, ValueError):
+        rssi = None
+
+    try:
+        uptime = int(donnees.get("uptime")) if donnees.get("uptime") is not None else None
+    except (TypeError, ValueError):
+        uptime = None
+
+    db = get_db()
+    maintenant = datetime.now()
+
+    with db.cursor() as cur:
+        cur.execute(
+            "INSERT INTO borne_etat (id, derniere_vue, ip, rssi, uptime_s) "
+            "VALUES (1, %s, %s, %s, %s) "
+            "ON DUPLICATE KEY UPDATE derniere_vue = VALUES(derniere_vue), "
+            "ip = VALUES(ip), rssi = VALUES(rssi), uptime_s = VALUES(uptime_s)",
+            (maintenant, ip, rssi, uptime),
+        )
+
+    db.commit()
+    return jsonify({"ok": True, "serveur": _iso(maintenant)})
+
+
+@app.get("/api/sante")
+def api_sante():
+    try:
+        db = get_db()
+        with db.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS n FROM tickets")
+            total = cur.fetchone()["n"]
+        return jsonify({"ok": True, "base": "connectee", "tickets": total})
+    except pymysql.MySQLError as erreur:
+        return jsonify({"ok": False, "base": "indisponible", "detail": str(erreur)}), 503
+
+
+# ====================================================================
+#  ERREURS
+# ====================================================================
+@app.errorhandler(pymysql.MySQLError)
+def _erreur_mysql(erreur):
+    if request.path.startswith("/api/"):
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "motif": "BASE_INDISPONIBLE",
+                    "detail": str(erreur),
+                }
+            ),
+            503,
+        )
+    return (
+        render_template(
+            "erreur.html",
+            message="La base MySQL est indisponible. Verifiez le fichier .env.",
+        ),
+        503,
+    )
+
+
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", "5000")),
+        debug=os.getenv("FLASK_DEBUG", "0") == "1",
+    )
