@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parking intelligent - Zone B</title>
+<style>
+  :root { --fond:#10141c; --carte:#1a2030; --texte:#e8ecf4; --doux:#8b95ab; --vert:#2ecc71; --rouge:#e74c3c; --bleu:#3498db; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--fond); color:var(--texte); padding:16px; }
+  main { max-width: 900px; margin: 0 auto; display:grid; gap:16px; }
+  h1 { margin:0 0 4px; font-size:1.5rem; }
+  h2 { margin:0 0 12px; font-size:1.1rem; }
+  .sous { color:var(--doux); margin:0; }
+  section { background:var(--carte); border-radius:12px; padding:16px; }
+  .places { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; }
+  .place { border-radius:10px; padding:14px; text-align:center; border:2px solid transparent; }
+  .place.libre { background:rgba(46,204,113,.15); border-color:var(--vert); }
+  .place.occupee { background:rgba(231,76,60,.15); border-color:var(--rouge); }
+  .place b { font-size:1.2rem; display:block; }
+  .pmr { display:inline-block; margin-top:6px; padding:2px 8px; border-radius:20px; background:var(--bleu); color:#fff; font-size:.75rem; }
+  /* Aperçu du LCD 20x4 */
+  .lcd { background:#2f5a2a; color:#d6ffb0; font-family: "Courier New", monospace; font-size:1.2rem;
+         padding:14px; border-radius:8px; white-space:pre; letter-spacing:2px; overflow-x:auto; border:4px solid #1b3a18; }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  input[type=text] { flex:1; min-width:200px; padding:10px; border-radius:8px; border:1px solid #33405c; background:#0f1420; color:var(--texte); }
+  button { padding:10px 14px; border-radius:8px; border:0; background:var(--bleu); color:#fff; font-weight:600; cursor:pointer; }
+  button.gris { background:#33405c; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid #2a3350; }
+  th { color:var(--doux); font-weight:500; }
+  .tag { padding:2px 8px; border-radius:20px; font-size:.8rem; }
+  .tag.o { background:rgba(231,76,60,.2); color:var(--rouge); }
+  .tag.l { background:rgba(46,204,113,.2); color:var(--vert); }
+  .simu { display:flex; gap:8px; flex-wrap:wrap; }
+  #retour { color:var(--vert); min-height:1.2em; margin:8px 0 0; }
+  .onglets { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .onglets button { background:#33405c; }
+  .onglets button.actif { background:var(--bleu); }
+  .chemin { font-family:"Courier New",monospace; font-size:.85rem; color:var(--doux);
+            background:#0f1420; padding:8px 10px; border-radius:8px; margin:0 0 12px;
+            overflow-x:auto; white-space:nowrap; }
+  code.sql { display:block; background:#0f1420; border-radius:8px; padding:12px;
+             font-size:.85rem; color:#9fd0ff; white-space:pre; overflow-x:auto; margin-top:12px; }
+  @media (max-width:520px){ .places{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Parking intelligent - Zone B</h1>
+    <p class="sous">Mise à jour automatique toutes les 2 secondes</p>
+  </header>
+
+  <section>
+    <h2>Places de la zone B</h2>
+    <div class="places" id="places"></div>
+  </section>
+
+  <section>
+    <h2>Panneau d'entrée (aperçu de l'écran LCD 20x4)</h2>
+    <div class="lcd" id="lcd"></div>
+  </section>
+
+  <section>
+    <h2>Message du panneau</h2>
+    <form id="formMessage">
+      <input type="text" id="message" maxlength="40" placeholder="Ex : Fermeture à 22 h (40 caractères max)">
+      <button type="submit">Envoyer</button>
+      <button type="button" class="gris" id="effacer">Effacer</button>
+    </form>
+    <p id="retour"></p>
+  </section>
+
+  <section>
+    <h2>Historique d'occupation - zone B</h2>
+    <table>
+      <thead><tr><th>Date</th><th>Place</th><th>Événement</th></tr></thead>
+      <tbody id="historique"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Base de données (SQLite - fichier base.db)</h2>
+    <p class="chemin" id="cheminBase">...</p>
+    <div class="onglets" id="onglets"></div>
+    <table>
+      <thead id="enteteBase"></thead>
+      <tbody id="corpsBase"></tbody>
+    </table>
+    <code class="sql" id="sqlBase"></code>
+  </section>
+
+  <section>
+    <h2>Simulateur (pour tester sans matériel)</h2>
+    <p class="sous">Un clic = la place change d'état, comme si l'ESP32 envoyait l'info. La zone A est gérée par un autre module.</p>
+    <div class="simu" id="simu"></div>
+  </section>
+</main>
+
+<script>
+// Remplit une ligne à 20 caractères exactement (comme le LCD)
+function ligne20(texte) { return (texte + ' '.repeat(20)).slice(0, 20); }
+function centrer(texte) {
+  const marge = Math.max(0, Math.floor((20 - texte.length) / 2));
+  return ligne20(' '.repeat(marge) + texte);
+}
+
+async function rafraichir() {
+  const reponse = await fetch('/api/etat');
+  const etat = await reponse.json();
+
+  // Places zone B
+  const zoneB = document.getElementById('places');
+  zoneB.innerHTML = '';
+  for (let n = 1; n <= 3; n++) {
+    const occupee = etat.places['B' + n];
+    const div = document.createElement('div');
+    div.className = 'place ' + (occupee ? 'occupee' : 'libre');
+    div.innerHTML = '<b>B' + n + '</b>' + (occupee ? 'Occupée' : 'Libre') + (n === 3 ? '<br><span class="pmr">PMR</span>' : '');
+    zoneB.appendChild(div);
+  }
+
+  // Aperçu LCD (même logique que le code de l'ESP32)
+  const msg = etat.message.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const l2 = etat.libres === 0 ? centrer('COMPLET') : ligne20('Places libres : ' + etat.libres);
+  document.getElementById('lcd').textContent =
+    [centrer('PARKING INTELLIGENT'), l2, ligne20(msg.slice(0, 20)), ligne20(msg.slice(20, 40))].join('\n');
+
+  // Historique
+  const corps = document.getElementById('historique');
+  corps.innerHTML = '';
+  if (etat.historiqueB.length === 0) {
+    corps.innerHTML = '<tr><td colspan="3">Aucun événement pour l\'instant</td></tr>';
+  }
+  for (const h of etat.historiqueB) {
+    const tr = document.createElement('tr');
+    const date = new Date(h.date).toLocaleString('fr-FR');
+    tr.innerHTML = '<td>' + date + '</td><td>B' + h.place + '</td><td><span class="tag ' + (h.occupee ? 'o' : 'l') + '">' +
+                   (h.occupee ? 'Occupée' : 'Libérée') + '</span></td>';
+    corps.appendChild(tr);
+  }
+
+  // Boutons simulateur
+  const simu = document.getElementById('simu');
+  if (!simu.dataset.pret) {
+    simu.dataset.pret = '1';
+    for (const zone of ['A', 'B']) {
+      for (let n = 1; n <= 3; n++) {
+        const bouton = document.createElement('button');
+        bouton.className = 'gris';
+        bouton.id = 'simu' + zone + n;
+        bouton.textContent = zone + n;
+        bouton.onclick = async () => {
+          const actuel = (await (await fetch('/api/etat')).json()).places[zone + n];
+          await envoyer('/api/place', { zone, place: n, occupee: !actuel });
+          rafraichir();
+        };
+        simu.appendChild(bouton);
+      }
+    }
+  }
+}
+
+async function envoyer(url, donnees) {
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(donnees) });
+}
+
+document.getElementById('formMessage').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const texte = document.getElementById('message').value.trim();
+  await envoyer('/api/message', { message: texte });
+  document.getElementById('retour').textContent = 'Message envoyé au panneau.';
+  rafraichir();
+});
+
+document.getElementById('effacer').addEventListener('click', async () => {
+  document.getElementById('message').value = '';
+  await envoyer('/api/message', { message: '' });
+  document.getElementById('retour').textContent = 'Message effacé.';
+  rafraichir();
+});
+
+// ---------- Base de données ----------
+let tableAffichee = 'places';
+const SQL_EXEMPLE = {
+  places:     "SELECT zone, numero, occupee, maj FROM places ORDER BY zone, numero;",
+  historique: "SELECT id, date, zone, numero, occupee FROM historique\nORDER BY id DESC LIMIT 100;",
+  messages:   "SELECT id, date, texte FROM messages ORDER BY id DESC LIMIT 50;"
+};
+
+async function rafraichirBase() {
+  const base = await (await fetch('/api/base')).json();
+  document.getElementById('cheminBase').textContent = base.fichier;
+
+  // Onglets : places (6) | historique (24) | messages (3)
+  const onglets = document.getElementById('onglets');
+  onglets.innerHTML = '';
+  for (const nom of ['places', 'historique', 'messages']) {
+    const b = document.createElement('button');
+    b.textContent = nom + ' (' + base.tables[nom].lignes + ')';
+    if (nom === tableAffichee) b.className = 'actif';
+    b.onclick = () => { tableAffichee = nom; rafraichirBase(); };
+    onglets.appendChild(b);
+  }
+
+  const lignes = base.tables[tableAffichee].contenu || [];
+  const entete = document.getElementById('enteteBase');
+  const corps  = document.getElementById('corpsBase');
+  entete.innerHTML = '';
+  corps.innerHTML = '';
+
+  if (lignes.length === 0) {
+    corps.innerHTML = '<tr><td>Table vide</td></tr>';
+  } else {
+    const colonnes = Object.keys(lignes[0]);
+    entete.innerHTML = '<tr>' + colonnes.map((c) => '<th>' + c + '</th>').join('') + '</tr>';
+    for (const l of lignes) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = colonnes.map((c) => {
+        let v = l[c];
+        if (c === 'occupee') {
+          return '<td><span class="tag ' + (v ? 'o' : 'l') + '">' + v + (v ? ' = occupee' : ' = libre') + '</span></td>';
+        }
+        if ((c === 'date' || c === 'maj') && typeof v === 'string') v = new Date(v).toLocaleString('fr-FR');
+        return '<td>' + v + '</td>';
+      }).join('');
+      corps.appendChild(tr);
+    }
+  }
+  document.getElementById('sqlBase').textContent =
+    'La requete SQL qui remplit ce tableau :\n\n' + SQL_EXEMPLE[tableAffichee];
+}
+
+rafraichir();
+rafraichirBase();
+setInterval(rafraichir, 2000);
+setInterval(rafraichirBase, 5000);
+</script>
+</body>
+</html>
