@@ -52,7 +52,12 @@ def _refus_cle():
 
 def _code_depuis_requete():
     donnees = request.get_json(silent=True) or {}
-    return str(donnees.get("code", "")).strip()
+    code = donnees.get("code") or donnees.get("ticket")
+    if not code and request.form:
+        code = request.form.get("code") or request.form.get("ticket")
+    if not code:
+        code = request.args.get("code") or request.args.get("ticket")
+    return str(code or "").strip()
 
 
 def _lire_borne(db):
