@@ -467,8 +467,11 @@ def api_etat():
     maintenant = datetime.now()
 
     with db.cursor() as cur:
+        # Seuls les tickets non payes occupent encore une place et apparaissent
+        # dans le tableau. Des qu'un ticket est paye, sa place est liberee et il
+        # disparait du dashboard ; son code reste utilisable a la borne de sortie.
         cur.execute(
-            "SELECT * FROM tickets WHERE statut IN ('en_cours', 'paye') "
+            "SELECT * FROM tickets WHERE statut = 'en_cours' "
             "ORDER BY entree DESC"
         )
         presents = [enrichir_ticket(t, cfg, maintenant) for t in cur.fetchall()]
