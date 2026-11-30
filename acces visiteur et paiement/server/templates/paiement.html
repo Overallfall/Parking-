@@ -230,13 +230,14 @@
     </div>
     <p id="modal-message" class="font-body-sm text-body-sm text-on-surface-variant">Présentez-vous à la borne de sortie avec votre code.</p>
     <div class="flex w-full flex-col gap-space-sm sm:flex-row">
+      <button type="button" onclick="imprimerRecu()"
+              class="flex-1 flex items-center justify-center gap-space-xs rounded-xl border border-secondary/40 bg-secondary/15 py-space-md font-body-sm text-body-sm font-semibold text-secondary transition-all hover:bg-secondary/25">
+        <span class="material-symbols-outlined text-[18px]">print</span>
+        Imprimer le reçu
+      </button>
       <button type="button" onclick="closeModal()"
               class="flex-1 rounded-xl bg-primary py-space-md font-headline-sm text-headline-sm text-on-primary transition-all hover:bg-primary-container">
         Terminer
-      </button>
-      <button type="button" onclick="nouveauTicket()"
-              class="flex-1 rounded-xl border border-outline-variant/40 bg-surface-container-high py-space-md font-body-sm text-body-sm font-semibold text-on-surface transition-all hover:border-tertiary/50 hover:text-tertiary">
-        Nouveau ticket
       </button>
     </div>
   </div>

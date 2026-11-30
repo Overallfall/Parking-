@@ -455,3 +455,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rechercher(codeUrl);
   }
 });
+
+window.imprimerRecu = function () {
+  window.print();
+};

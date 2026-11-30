@@ -434,6 +434,26 @@ def api_sortie_forcer():
     )
 
 
+@app.post("/api/parking/reinitialiser")
+def api_parking_reinitialiser():
+    """Reinitialise le parking : sort tous les vehicules et libere toutes les places."""
+    db = get_db()
+    with db.cursor() as cur:
+        cur.execute(
+            "UPDATE tickets SET statut = 'sorti', sortie = NOW() "
+            "WHERE statut IN ('en_cours', 'paye')"
+        )
+        cur.execute("UPDATE places SET occupee = 0, maj = NOW()")
+    journaliser(db, "admin", "Reinitialisation complete du parking par le superviseur")
+    db.commit()
+    return jsonify({
+        "ok": True,
+        "message": "Parking reinitialise avec succes : 0 vehicule, toutes les places sont libres !",
+        "places_libres": app.config["CAPACITE"],
+        "places_occupees": 0,
+    })
+
+
 @app.get("/api/etat")
 def api_etat():
     """Instantane pour le tableau de bord du gerant."""

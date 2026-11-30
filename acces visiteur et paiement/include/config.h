@@ -9,7 +9,7 @@
 #define WIFI_PASSWORD "btvq1514"
 
 // Adresse IP du PC sur le reseau (port 5000 du serveur Flask)
-#define SERVEUR_URL   "http://10.204.200.152:5000"
+#define SERVEUR_URL   "http://10.255.78.152:5000"
 
 // Cle API du projet
 #define API_KEY       "parking-2026"

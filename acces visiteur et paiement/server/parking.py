@@ -58,31 +58,15 @@ def evaluer_sortie_payee(ticket, maintenant, config):
         "supplement_cents": supplement_cents,
         "grace_restante_minutes": grace_restante_minutes,
         "grace_restante_secondes": grace_restante_secondes,
-        "occupe_place": delai_depasse,
+        "occupe_place": False,  # Des qu'un ticket est paye, la place est definitivement liberee
     }
 
 
 def compter_places_occupees(db, config=None):
-    """Un ticket 'en_cours' occupe une place ; 'paye' libere la place durant le delai de grace."""
-    if config is None:
-        with db.cursor() as cur:
-            cur.execute(
-                "SELECT COUNT(*) AS n FROM tickets WHERE statut IN (%s, %s)",
-                STATUTS_ACTIFS,
-            )
-            return cur.fetchone()["n"]
-
-    maintenant = datetime.now()
+    """Un ticket 'en_cours' occupe une place. Des qu'il est 'paye', la place est liberee."""
     with db.cursor() as cur:
-        cur.execute(
-            "SELECT statut, paye_le FROM tickets WHERE statut IN (%s, %s)",
-            STATUTS_ACTIFS,
-        )
-        lignes = cur.fetchall()
-
-    return sum(
-        1 for ligne in lignes if evaluer_sortie_payee(ligne, maintenant, config)["occupe_place"]
-    )
+        cur.execute("SELECT COUNT(*) AS n FROM tickets WHERE statut = 'en_cours'")
+        return cur.fetchone()["n"]
 
 
 def places_libres(db, capacite, config=None):

@@ -556,6 +556,28 @@ document.addEventListener("DOMContentLoaded", () => {
     planifier();
   });
 
+  const btnReinit = $("btn-reinitialiser");
+  if (btnReinit) {
+    btnReinit.addEventListener("click", async () => {
+      const ok = confirm("Voulez-vous vraiment vider le parking ?\nTous les véhicules sortiront et toutes les 20 places redeviendront libres.");
+      if (!ok) return;
+      btnReinit.disabled = true;
+      try {
+        const rep = await fetch("/api/parking/reinitialiser", { method: "POST" });
+        const data = await rep.json();
+        if (data && data.ok) {
+          chargerEtat();
+        } else {
+          alert("Erreur lors de la réinitialisation : " + (data ? data.message : "Inconnue"));
+        }
+      } catch (err) {
+        alert("Erreur réseau : " + err.message);
+      } finally {
+        btnReinit.disabled = false;
+      }
+    });
+  }
+
   setInterval(majSync, 1000);
 
   chargerEtat();
