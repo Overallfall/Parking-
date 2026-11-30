@@ -8,8 +8,8 @@
 #define WIFI_SSID     "S22+"
 #define WIFI_PASSWORD "btvq1514"
 
-// Adresse IP du PC sur le reseau (port 5000 du serveur Flask)
-#define SERVEUR_URL   "http://10.255.78.152:5000"
+// Adresse IP de la Raspberry Pi sur le reseau (port 5000 du serveur Flask)
+#define SERVEUR_URL   "http://10.255.78.147:5000"
 
 // Cle API du projet
 #define API_KEY       "parking-2026"
