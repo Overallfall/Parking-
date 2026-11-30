@@ -137,6 +137,12 @@ function reinitialiserTicket() {
   const bouton = $("pay-button");
   bouton.disabled = true;
   $("pay-button-label").textContent = "SAISISSEZ UN TICKET";
+
+  const notice = $("receipt-notice-text");
+  if (notice) {
+    notice.textContent =
+      "Paiement simulé : aucun débit réel. La place est libérée dès le paiement avec un délai pour franchir la sortie.";
+  }
 }
 
 function afficherTicket(ticket) {
@@ -144,16 +150,33 @@ function afficherTicket(ticket) {
   afficherErreur("");
 
   const statut = ticket.statut || "en_cours";
-  const montant = Number(ticket.montant_cents) || 0;
-  const tva = Math.round((montant * 20) / 120);
+  const delaiDepasse = Boolean(ticket.delai_depasse);
+  const montantTotal = Number(ticket.montant_cents) || 0;
+  const montantAPayer =
+    ticket.montant_a_payer_cents !== undefined
+      ? Number(ticket.montant_a_payer_cents)
+      : montantTotal;
+  const montantAffiche = delaiDepasse ? montantAPayer : statut === "en_cours" ? montantAPayer : montantTotal;
+  const tva = Math.round((montantAffiche * 20) / 120);
 
   const badge = $("receipt-status-badge");
-  const [badgeTexte, badgeClasse] = BADGES[statut] || [statut, "bg-surface-container-high text-on-surface-variant"];
+  let [badgeTexte, badgeClasse] = BADGES[statut] || [statut, "bg-surface-container-high text-on-surface-variant"];
+  let [etatTexte, etatClasse] = ETATS[statut] || [statut, "text-on-surface-variant"];
+
+  if (statut === "paye" && delaiDepasse) {
+    badgeTexte = "DÉLAI DÉPASSÉ";
+    badgeClasse = "bg-error/15 text-error";
+    etatTexte = "SUPPLÉMENT DÛ";
+    etatClasse = "text-error";
+  } else if (statut === "paye") {
+    const restS = Number(ticket.grace_restante_secondes || 0);
+    badgeTexte = "PAYÉ · " + restS + "s";
+  }
+
   badge.textContent = badgeTexte;
   badge.className =
     "rounded-lg px-space-sm py-space-xs font-label-code text-label-code " + badgeClasse;
 
-  const [etatTexte, etatClasse] = ETATS[statut] || [statut, "text-on-surface-variant"];
   $("receipt-ticket-id").textContent = "#TK-" + ticket.code;
   $("receipt-state").textContent = etatTexte;
   $("receipt-state").className =
@@ -165,29 +188,42 @@ function afficherTicket(ticket) {
   $("receipt-duration").textContent = duree(ticket.duree_minutes);
 
   $("receipt-base-fee").textContent = "0,00 €";
-  $("receipt-extra-fee").textContent = "0,00 €";
-  $("receipt-tva").textContent = "—";
-
-  if (statut === "en_cours") {
-    $("receipt-extra-fee").textContent = euro(montant);
-    $("receipt-tva").textContent = euro(tva);
-  } else if (montant > 0) {
-    $("receipt-extra-fee").textContent = euro(montant);
-    $("receipt-tva").textContent = euro(tva);
-  }
-
-  $("receipt-total").textContent = euro(montant);
+  $("receipt-extra-fee").textContent = montantAffiche > 0 ? euro(montantAffiche) : "0,00 €";
+  $("receipt-tva").textContent = montantAffiche > 0 ? euro(tva) : "—";
+  $("receipt-total").textContent = euro(montantAffiche);
 
   const bouton = $("pay-button");
   const libelle = $("pay-button-label");
+  const notice = $("receipt-notice-text");
 
   if (statut === "en_cours") {
     bouton.disabled = false;
     libelle.textContent =
-      montant === 0 ? "VALIDER LE TICKET (GRATUIT)" : "PAYER " + euro(montant);
+      montantAPayer === 0 ? "VALIDER LE TICKET (GRATUIT)" : "PAYER " + euro(montantAPayer);
+    if (notice) {
+      notice.textContent =
+        "La place est libérée dès le paiement. Vous aurez " +
+        (ticket.delai_grace_minutes || 15) +
+        " min simulées pour passer la barrière.";
+    }
+  } else if (statut === "paye" && delaiDepasse) {
+    bouton.disabled = false;
+    libelle.textContent = "PAYER SUPPLÉMENT " + euro(montantAPayer);
+    if (notice) {
+      notice.textContent =
+        "Délai de sortie dépassé (déjà réglé : " +
+        euro(montantTotal) +
+        "). Réglez ce supplément pour débloquer la barrière.";
+    }
   } else if (statut === "paye") {
     bouton.disabled = true;
-    libelle.textContent = "TICKET DÉJÀ PAYÉ";
+    libelle.textContent = "TICKET PAYÉ — PASSEZ LA BARRIÈRE";
+    if (notice) {
+      notice.textContent =
+        "Place libérée ! Présentez ce code à la borne de sortie avant " +
+        (ticket.grace_restante_secondes || 0) +
+        " s.";
+    }
   } else {
     bouton.disabled = true;
     libelle.textContent = "TICKET CLÔTURÉ";
@@ -235,7 +271,7 @@ async function rechercher(code) {
 
 async function payer() {
   if (etat.paiementEnCours || !etat.ticket) return;
-  if (etat.ticket.statut !== "en_cours") return;
+  if (etat.ticket.statut !== "en_cours" && !etat.ticket.delai_depasse) return;
 
   etat.paiementEnCours = true;
   afficherErreur("");
@@ -277,13 +313,20 @@ async function payer() {
 function ouvrirModal(donnees) {
   const ticket = donnees.ticket || etat.ticket || {};
   const montant = Number(donnees.montant_cents) || 0;
+  const graceMin = Number(donnees.delai_grace_minutes || ticket.delai_grace_minutes || 15);
+  const graceSec = Number(ticket.grace_restante_secondes || graceMin);
 
   $("modal-ticket-id").textContent = "#TK-" + (ticket.code || "—-");
   $("modal-amount").textContent = euro(montant);
+  if ($("modal-grace")) {
+    $("modal-grace").textContent = "AUTORISÉE (" + graceSec + " s max)";
+  }
   $("modal-message").textContent =
-    montant === 0
-      ? "Aucun montant à régler. Présentez-vous à la borne de sortie avec votre code."
-      : "Présentez-vous à la borne de sortie et saisissez votre code.";
+    "Place libérée sur le dashboard ! Vous avez " +
+    graceSec +
+    " s réelles (" +
+    graceMin +
+    " min simulées) pour saisir votre code à la barrière de sortie.";
 
   const modale = $("payment-modal");
   modale.classList.remove("hidden");

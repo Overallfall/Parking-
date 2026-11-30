@@ -14,18 +14,79 @@ def _iso(valeur):
     return valeur.isoformat(timespec="seconds") if valeur else None
 
 
-def compter_places_occupees(db):
-    """Un vehicule occupe une place tant qu'il n'est pas sorti."""
+def evaluer_sortie_payee(ticket, maintenant, config):
+    """Evalue le delai de grace apres paiement et le supplement eventuel."""
+    grace_minutes = config.get("DELAI_GRACE_MINUTES", 15)
+    accel = config["ACCELERATION_TEMPS"]
+
+    if ticket["statut"] != "paye" or not ticket.get("paye_le"):
+        return {
+            "delai_grace_minutes": grace_minutes,
+            "delai_depasse": False,
+            "supplement_cents": 0,
+            "grace_restante_minutes": 0,
+            "grace_restante_secondes": 0,
+            "occupe_place": ticket["statut"] == "en_cours",
+        }
+
+    secondes_depuis_paiement = max(0, int((maintenant - ticket["paye_le"]).total_seconds()))
+    minutes_depuis_paiement = int(secondes_depuis_paiement * accel / 60)
+    delai_depasse = minutes_depuis_paiement > grace_minutes
+
+    grace_restante_minutes = max(0, grace_minutes - minutes_depuis_paiement)
+    grace_duree_reelle_s = (grace_minutes * 60 / accel) if accel > 0 else 0
+    grace_restante_secondes = max(
+        0, int(math.ceil(grace_duree_reelle_s - secondes_depuis_paiement))
+    )
+
+    supplement_cents = 0
+    if delai_depasse:
+        tarif_supp = calculer_tarif(
+            ticket["paye_le"],
+            maintenant,
+            {
+                "ACCELERATION_TEMPS": accel,
+                "GRATUIT_MINUTES": grace_minutes,
+                "TARIF_HORAIRE_CENTS": config["TARIF_HORAIRE_CENTS"],
+            },
+        )
+        supplement_cents = tarif_supp["montant_cents"]
+
+    return {
+        "delai_grace_minutes": grace_minutes,
+        "delai_depasse": delai_depasse,
+        "supplement_cents": supplement_cents,
+        "grace_restante_minutes": grace_restante_minutes,
+        "grace_restante_secondes": grace_restante_secondes,
+        "occupe_place": delai_depasse,
+    }
+
+
+def compter_places_occupees(db, config=None):
+    """Un ticket 'en_cours' occupe une place ; 'paye' libere la place durant le delai de grace."""
+    if config is None:
+        with db.cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(*) AS n FROM tickets WHERE statut IN (%s, %s)",
+                STATUTS_ACTIFS,
+            )
+            return cur.fetchone()["n"]
+
+    maintenant = datetime.now()
     with db.cursor() as cur:
         cur.execute(
-            "SELECT COUNT(*) AS n FROM tickets WHERE statut IN (%s, %s)",
+            "SELECT statut, paye_le FROM tickets WHERE statut IN (%s, %s)",
             STATUTS_ACTIFS,
         )
-        return cur.fetchone()["n"]
+        lignes = cur.fetchall()
+
+    return sum(
+        1 for ligne in lignes if evaluer_sortie_payee(ligne, maintenant, config)["occupe_place"]
+    )
 
 
-def places_libres(db, capacite):
-    return max(0, capacite - compter_places_occupees(db))
+def places_libres(db, capacite, config=None):
+    return max(0, capacite - compter_places_occupees(db, config))
 
 
 def generer_code(db):
@@ -105,6 +166,14 @@ def enrichir_ticket(ticket, config, maintenant=None):
     else:
         montant_cents = tarif["montant_cents"]
 
+    grace = evaluer_sortie_payee(ticket, maintenant, config)
+    if ticket["statut"] == "en_cours":
+        montant_a_payer_cents = tarif["montant_cents"]
+    elif ticket["statut"] == "paye":
+        montant_a_payer_cents = grace["supplement_cents"]
+    else:
+        montant_a_payer_cents = 0
+
     return {
         "id": ticket["id"],
         "code": ticket["code"],
@@ -115,7 +184,15 @@ def enrichir_ticket(ticket, config, maintenant=None):
         "statut": ticket["statut"],
         "montant_cents": montant_cents,
         "montant_euros": round(montant_cents / 100, 2),
-        "gratuit": montant_cents == 0,
+        "montant_a_payer_cents": montant_a_payer_cents,
+        "montant_a_payer_euros": round(montant_a_payer_cents / 100, 2),
+        "supplement_cents": grace["supplement_cents"],
+        "delai_depasse": grace["delai_depasse"],
+        "delai_grace_minutes": grace["delai_grace_minutes"],
+        "grace_restante_minutes": grace["grace_restante_minutes"],
+        "grace_restante_secondes": grace["grace_restante_secondes"],
+        "occupe_place": grace["occupe_place"],
+        "gratuit": montant_cents == 0 and montant_a_payer_cents == 0,
         "duree_minutes": tarif["duree_minutes"],
         "duree_heures": tarif["duree_heures"],
         "duree_reste_minutes": tarif["duree_reste_minutes"],

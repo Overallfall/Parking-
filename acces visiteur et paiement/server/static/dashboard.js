@@ -123,7 +123,7 @@ function afficherKpi(donnees) {
   barre("bar-libres", pctLibres);
 
   $("stat-occupes").textContent = occupes;
-  $("stat-attente").textContent = (donnees.payes_en_attente || 0) + " payé(s)";
+  $("stat-attente").textContent = (donnees.payes_en_attente || 0) + " en sortie";
   barre("bar-occupes", pctOccupes);
 
   $("stat-a-payer").textContent = donnees.a_payer || 0;
@@ -156,6 +156,21 @@ function ligneVide(colonnes, texte) {
   return tr;
 }
 
+async function cloturerSortie(code) {
+  try {
+    const reponse = await fetch("/api/sortie/forcer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    if (reponse.ok) {
+      await chargerEtat();
+    }
+  } catch (_erreur) {
+    // Ignore si serveur indisponible : le refresh suivant affichera l'etat reel
+  }
+}
+
 function lignePresent(ticket) {
   const tr = document.createElement("tr");
   tr.className = "transition-colors hover:bg-surface-container/60";
@@ -166,9 +181,13 @@ function lignePresent(ticket) {
     cellule(duree(ticket.duree_minutes), "px-space-md py-space-sm font-label-code text-label-code text-on-surface-variant")
   );
 
+  const delaiDepasse = Boolean(ticket.delai_depasse);
   const montant = document.createElement("td");
   montant.className = "px-space-md py-space-sm font-label-code text-label-code font-semibold";
-  if (ticket.gratuit) {
+  if (delaiDepasse) {
+    montant.textContent = "+" + euro(ticket.supplement_cents);
+    montant.classList.add("text-error");
+  } else if (ticket.gratuit) {
     montant.textContent = "Gratuit";
     montant.classList.add("text-secondary");
   } else {
@@ -180,7 +199,13 @@ function lignePresent(ticket) {
   const statut = document.createElement("td");
   statut.className = "px-space-md py-space-sm";
   const badge = document.createElement("span");
-  const [libelle, classes] = STATUTS[ticket.statut] || [ticket.statut, STATUTS.sorti[1]];
+  let [libelle, classes] = STATUTS[ticket.statut] || [ticket.statut, STATUTS.sorti[1]];
+  if (ticket.statut === "paye" && delaiDepasse) {
+    libelle = "DÉLAI DÉPASSÉ";
+    classes = "bg-error/15 text-error border border-error/30";
+  } else if (ticket.statut === "paye") {
+    libelle = "PAYÉ · " + Number(ticket.grace_restante_secondes || 0) + "s";
+  }
   badge.textContent = libelle;
   badge.className =
     "inline-flex rounded-full px-space-sm py-0.5 font-label-sm text-label-sm uppercase " + classes;
@@ -189,18 +214,27 @@ function lignePresent(ticket) {
 
   const action = document.createElement("td");
   action.className = "px-space-md py-space-sm text-right";
-  if (ticket.statut === "en_cours") {
+  if (ticket.statut === "en_cours" || delaiDepasse) {
     const lien = document.createElement("a");
     lien.href = "/paiement?code=" + encodeURIComponent(ticket.code);
     lien.className =
-      "inline-flex items-center gap-1 rounded-md bg-secondary/15 px-space-sm py-1 font-body-sm text-body-sm font-semibold text-secondary transition-colors hover:bg-secondary/25";
-    lien.textContent = "Encaisser";
+      "inline-flex items-center gap-1 rounded-md px-space-sm py-1 font-body-sm text-body-sm font-semibold transition-colors " +
+      (delaiDepasse
+        ? "bg-error/15 text-error hover:bg-error/25"
+        : "bg-secondary/15 text-secondary hover:bg-secondary/25");
+    lien.textContent = delaiDepasse ? "Supplément" : "Encaisser";
     action.append(lien);
   } else {
-    const attente = document.createElement("span");
-    attente.className = "font-label-sm text-label-sm text-outline";
-    attente.textContent = "Attente sortie";
-    action.append(attente);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className =
+      "inline-flex items-center gap-1 rounded-md bg-tertiary/15 px-space-sm py-1 font-body-sm text-body-sm font-semibold text-tertiary transition-colors hover:bg-tertiary/25";
+    btn.textContent = "Valider sortie";
+    btn.addEventListener("click", () => {
+      btn.disabled = true;
+      cloturerSortie(ticket.code);
+    });
+    action.append(btn);
   }
   tr.append(action);
 

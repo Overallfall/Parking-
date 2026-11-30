@@ -44,6 +44,7 @@ class Config:
     # --- Regles du parking ---
     CAPACITE = _env_int("CAPACITE", 20)
     GRATUIT_MINUTES = _env_int("GRATUIT_MINUTES", 15)
+    DELAI_GRACE_MINUTES = _env_int("DELAI_GRACE_MINUTES", 15)
     TARIF_HORAIRE_CENTS = _env_int("TARIF_HORAIRE_CENTS", 200)
 
     # Acceleration du temps : 60 = 1 seconde reelle -> 1 minute de parking

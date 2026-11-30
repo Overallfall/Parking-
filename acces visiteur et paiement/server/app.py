@@ -21,6 +21,7 @@ from parking import (
     calculer_tarif,
     dernier_ticket,
     enrichir_ticket,
+    evaluer_sortie_payee,
     generer_code,
     journaliser,
     places_libres,
@@ -89,6 +90,21 @@ def _iso(valeur):
     return valeur.isoformat(timespec="seconds") if valeur else None
 
 
+def _cloturer_sortie(db, ticket, maintenant, montant_final, message):
+    """Passe un ticket au statut 'sorti' et journalise la sortie."""
+    with db.cursor() as cur:
+        cur.execute(
+            "UPDATE tickets SET statut = 'sorti', sortie = %s, montant_cents = %s "
+            "WHERE id = %s",
+            (maintenant, montant_final, ticket["id"]),
+        )
+    journaliser(db, "sortie", message, ticket_id=ticket["id"], code=ticket["code"])
+    db.commit()
+    ticket["statut"] = "sorti"
+    ticket["sortie"] = maintenant
+    ticket["montant_cents"] = montant_final
+
+
 # ====================================================================
 #  PAGES WEB
 # ====================================================================
@@ -120,7 +136,7 @@ def api_entree():
     plaque = (donnees.get("plaque") or "").strip()[:20] or None
 
     db = get_db()
-    libres = places_libres(db, app.config["CAPACITE"])
+    libres = places_libres(db, app.config["CAPACITE"], app.config)
 
     if libres <= 0:
         journaliser(db, "entree_refusee", "Parking complet")
@@ -192,7 +208,7 @@ def api_sortie_verifier():
 
     tarif = calculer_tarif(ticket["entree"], maintenant, app.config)
 
-    # --- Ticket encore a payer ---
+    # --- Ticket encore a payer (jamais paye et hors periode gratuite) ---
     if ticket["statut"] == "en_cours" and tarif["montant_cents"] > 0:
         journaliser(
             db,
@@ -213,31 +229,51 @@ def api_sortie_verifier():
             }
         )
 
-    # --- Autorisation : on cloture le ticket ---
-    with db.cursor() as cur:
-        cur.execute(
-            "UPDATE tickets SET statut = 'sorti', sortie = %s, montant_cents = %s "
-            "WHERE id = %s",
-            (maintenant, tarif["montant_cents"], ticket["id"]),
-        )
+    # --- Ticket paye mais delai de grace apres paiement depasse ---
+    if ticket["statut"] == "paye":
+        grace = evaluer_sortie_payee(ticket, maintenant, app.config)
+        if grace["delai_depasse"]:
+            supplement = grace["supplement_cents"]
+            journaliser(
+                db,
+                "sortie_refusee",
+                f"Ticket {code} delai de grace depasse (+{supplement} cents)",
+                ticket_id=ticket["id"],
+                code=code,
+            )
+            db.commit()
+            return jsonify(
+                {
+                    "autorise": False,
+                    "motif": "NON_PAYE",
+                    "detail_motif": "DELAI_DEPASSE",
+                    "montant_cents": supplement,
+                    "montant_euros": round(supplement / 100, 2),
+                    "duree_minutes": tarif["duree_minutes"],
+                    "ticket": enrichir_ticket(ticket, app.config, maintenant),
+                }
+            )
 
-    journaliser(
-        db,
-        "sortie",
-        f"Ticket {code} sorti ({tarif['montant_cents']} cents)",
-        ticket_id=ticket["id"],
-        code=code,
+    # --- Autorisation : on cloture le ticket ---
+    montant_final = (
+        ticket["montant_cents"] if ticket["statut"] == "paye" else tarif["montant_cents"]
     )
-    db.commit()
+    _cloturer_sortie(
+        db,
+        ticket,
+        maintenant,
+        montant_final,
+        f"Ticket {code} sorti ({montant_final} cents)",
+    )
 
     return jsonify(
         {
             "autorise": True,
             "motif": "OK",
-            "montant_cents": tarif["montant_cents"],
-            "montant_euros": tarif["montant_euros"],
+            "montant_cents": montant_final,
+            "montant_euros": round(montant_final / 100, 2),
             "duree_minutes": tarif["duree_minutes"],
-            "places_libres": places_libres(db, app.config["CAPACITE"]),
+            "places_libres": places_libres(db, app.config["CAPACITE"], app.config),
             "ticket": enrichir_ticket(ticket, app.config, maintenant),
         }
     )
@@ -273,13 +309,14 @@ def api_ticket(code):
 
 @app.post("/api/paiement")
 def api_paiement():
-    """Encaissement simule : passe le ticket de 'en_cours' a 'paye'."""
+    """Encaissement simule (ou supplement si delai de grace depasse) : libere la place."""
     code = _code_depuis_requete()
     if not CODE_RE.match(code):
         return jsonify({"ok": False, "motif": "CODE_INVALIDE"}), 400
 
     db = get_db()
     ticket = trouver_ticket_actif(db, code)
+    maintenant = datetime.now()
 
     if ticket is None:
         ancien = dernier_ticket(db, code)
@@ -288,33 +325,40 @@ def api_paiement():
             {
                 "ok": False,
                 "motif": motif,
-                "ticket": enrichir_ticket(ancien, app.config),
+                "ticket": enrichir_ticket(ancien, app.config, maintenant),
             }
         )
 
     if ticket["statut"] == "paye":
-        return jsonify(
-            {
-                "ok": False,
-                "motif": "DEJA_PAYE",
-                "ticket": enrichir_ticket(ticket, app.config),
-            }
-        )
-
-    maintenant = datetime.now()
-    tarif = calculer_tarif(ticket["entree"], maintenant, app.config)
+        grace = evaluer_sortie_payee(ticket, maintenant, app.config)
+        if not grace["delai_depasse"]:
+            return jsonify(
+                {
+                    "ok": False,
+                    "motif": "DEJA_PAYE",
+                    "ticket": enrichir_ticket(ticket, app.config, maintenant),
+                }
+            )
+        montant_encaisse = grace["supplement_cents"]
+        nouveau_total = ticket["montant_cents"] + montant_encaisse
+        libelle_journal = f"Supplement ticket {code} paye ({montant_encaisse} cents)"
+    else:
+        tarif = calculer_tarif(ticket["entree"], maintenant, app.config)
+        montant_encaisse = tarif["montant_cents"]
+        nouveau_total = montant_encaisse
+        libelle_journal = f"Ticket {code} paye ({montant_encaisse} cents)"
 
     with db.cursor() as cur:
         cur.execute(
             "UPDATE tickets SET statut = 'paye', paye_le = %s, montant_cents = %s "
             "WHERE id = %s",
-            (maintenant, tarif["montant_cents"], ticket["id"]),
+            (maintenant, nouveau_total, ticket["id"]),
         )
 
     journaliser(
         db,
         "paiement",
-        f"Ticket {code} paye ({tarif['montant_cents']} cents)",
+        libelle_journal,
         ticket_id=ticket["id"],
         code=code,
     )
@@ -322,15 +366,69 @@ def api_paiement():
 
     ticket["statut"] = "paye"
     ticket["paye_le"] = maintenant
-    ticket["montant_cents"] = tarif["montant_cents"]
+    ticket["montant_cents"] = nouveau_total
 
+    grace_min = app.config["DELAI_GRACE_MINUTES"]
     return jsonify(
         {
             "ok": True,
             "motif": "PAYE",
-            "montant_cents": tarif["montant_cents"],
-            "montant_euros": tarif["montant_euros"],
-            "message": "Paiement enregistre. Presentez-vous a la borne de sortie.",
+            "montant_cents": montant_encaisse,
+            "montant_euros": round(montant_encaisse / 100, 2),
+            "delai_grace_minutes": grace_min,
+            "places_libres": places_libres(db, app.config["CAPACITE"], app.config),
+            "message": f"Place liberee. Vous avez {grace_min} min pour passer la borne de sortie.",
+            "ticket": enrichir_ticket(ticket, app.config, maintenant),
+        }
+    )
+
+
+@app.post("/api/sortie/forcer")
+def api_sortie_forcer():
+    """Permet au gerant sur le dashboard de cloturer une sortie autorisee sans attendre le clavier."""
+    code = _code_depuis_requete()
+    if not CODE_RE.match(code):
+        return jsonify({"ok": False, "motif": "CODE_INVALIDE"}), 400
+
+    db = get_db()
+    ticket = trouver_ticket_actif(db, code)
+    maintenant = datetime.now()
+
+    if ticket is None:
+        ancien = dernier_ticket(db, code)
+        motif = "DEJA_SORTI" if ancien else "TICKET_INTROUVABLE"
+        return jsonify({"ok": False, "motif": motif}), 404
+
+    tarif = calculer_tarif(ticket["entree"], maintenant, app.config)
+    if ticket["statut"] == "en_cours" and tarif["montant_cents"] > 0:
+        return jsonify({"ok": False, "motif": "NON_PAYE", "montant_cents": tarif["montant_cents"]}), 400
+
+    if ticket["statut"] == "paye":
+        grace = evaluer_sortie_payee(ticket, maintenant, app.config)
+        if grace["delai_depasse"]:
+            return jsonify(
+                {
+                    "ok": False,
+                    "motif": "DELAI_DEPASSE",
+                    "montant_cents": grace["supplement_cents"],
+                }
+            ), 400
+        montant_final = ticket["montant_cents"]
+    else:
+        montant_final = tarif["montant_cents"]
+
+    _cloturer_sortie(
+        db,
+        ticket,
+        maintenant,
+        montant_final,
+        f"Ticket {code} cloture depuis supervision ({montant_final} cents)",
+    )
+
+    return jsonify(
+        {
+            "ok": True,
+            "places_libres": places_libres(db, app.config["CAPACITE"], app.config),
             "ticket": enrichir_ticket(ticket, app.config, maintenant),
         }
     )
@@ -372,7 +470,7 @@ def api_etat():
         )
         paiements_jour = cur.fetchone()["n"]
 
-    occupes = len(presents)
+    occupes = sum(1 for t in presents if t["occupe_place"])
     borne = _lire_borne(db)
 
     return jsonify(
@@ -382,14 +480,17 @@ def api_etat():
             "capacite": cfg["CAPACITE"],
             "occupes": occupes,
             "libres": max(0, cfg["CAPACITE"] - occupes),
-            "a_payer": sum(1 for t in presents if t["statut"] == "en_cours"),
-            "payes_en_attente": sum(1 for t in presents if t["statut"] == "paye"),
+            "a_payer": sum(1 for t in presents if t["statut"] == "en_cours" or t["delai_depasse"]),
+            "payes_en_attente": sum(
+                1 for t in presents if t["statut"] == "paye" and not t["delai_depasse"]
+            ),
             "recette_jour_cents": recette,
             "sorties_jour": sorties_jour,
             "entrees_jour": entrees_jour,
             "paiements_jour": paiements_jour,
             "tarif_horaire_cents": cfg["TARIF_HORAIRE_CENTS"],
             "gratuit_minutes": cfg["GRATUIT_MINUTES"],
+            "delai_grace_minutes": cfg["DELAI_GRACE_MINUTES"],
             "acceleration_temps": cfg["ACCELERATION_TEMPS"],
             "borne": borne,
             "tickets_presents": presents,
