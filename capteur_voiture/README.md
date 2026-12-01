@@ -8,7 +8,7 @@ Node.js qui les affiche sur une page web.
 ```
  Capteurs HC-SR04 ──► ESP32 ──► écran LCD Grove + LED
                         │
-                        │  WiFi (S22+)  POST /api/place, GET /api/panneau
+                        │  WiFi (2,4 GHz)  POST /api/place, GET /api/panneau
                         ▼
                  serveur.js (PC, port 3000) ──► interface.html + base SQLite
 ```
@@ -78,9 +78,9 @@ netsh advfirewall firewall add rule name="Parking 3000" dir=in action=allow prot
 2. Ouvrir `arduino/parking_zoneB/parking_zoneB.ino` et remplir en haut du fichier :
 
 ```cpp
-const char* WIFI_SSID = "S22+";                         // réseau du groupe (2,4 GHz obligatoire)
+const char* WIFI_SSID = "NOM_DU_WIFI";                  // réseau du groupe (2,4 GHz obligatoire)
 const char* WIFI_MDP  = "MOT_DE_PASSE";                 // mot de passe du réseau
-const char* SERVEUR   = "http://10.255.78.50:3000";     // IPv4 du PC qui fait tourner serveur.js
+const char* SERVEUR   = "http://IP_DU_PC:3000";         // IPv4 du PC qui fait tourner serveur.js
 ```
 
 3. Téléverser, puis ouvrir le moniteur série à **115200**.

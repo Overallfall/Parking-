@@ -1,15 +1,15 @@
 # Entrer Parking — Mission 1 : barrière d'entrée des abonnés (RFID)
 
-Projet BTS CIEL — Parking intelligent.
+Projet SmartParking — parking connecté.
 Un abonné passe son badge RFID devant le lecteur : l'ESP32 demande au serveur si le badge
 appartient à un **abonné actif dont l'abonnement est en cours**, vérifie qu'il reste **au moins
 une place libre**, puis ouvre la barrière. Chaque entrée et chaque refus (avec sa raison) est
 enregistré dans la **base centrale `parking`** de la Raspberry Pi.
 
 ```
- Badge ─► RC522 ─► ESP32 ──Wi-Fi "S22+ "──► Serveur abonnés (Flask, port 5001)
+ Badge ─► RC522 ─► ESP32 ──Wi-Fi du projet──► Serveur abonnés (Flask, port 5001)
                      │                            │
-                     │                            └──► MySQL/MariaDB « parking » (Raspberry 10.255.78.147)
+                     │                            └──► MySQL/MariaDB « parking » (Raspberry Pi)
                      │                                  tables abonnes, acces_abonnes, evenements, vehicules
                      └──► Serveur central (port 5000) : GET /api/etat → places libres
 ```
@@ -44,20 +44,21 @@ DESFire ne sont pas lus de façon fiable par le RC522.
 ## Mise en route
 
 ### 1. Serveur des abonnés
-Le PC (ou la Raspberry) doit être sur le Wi-Fi **`S22+ `** (avec l'espace à la fin).
+Le PC (ou la Raspberry) doit être sur le Wi-Fi du projet (2,4 GHz).
 
 - Windows : double-clic sur `server/lancer_serveur.bat`
 - Linux / Raspberry : `cd server && pip install -r requirements.txt && python app.py`
 
-La fenêtre affiche l'adresse à mettre dans l'ESP32, par exemple `http://10.255.78.118:5001`.
+La fenêtre affiche l'adresse à mettre dans l'ESP32, par exemple `http://<IP_DU_PC>:5001`.
 Vérification de la base : <http://localhost:5001/api/sante> doit répondre `"ok": true`.
 
 Au premier lancement, le serveur complète la base centrale **sans rien casser** :
 ajout de la colonne `date_fin` à `abonnes` et création de la table `vehicules`.
 
 Réglages par variables d'environnement ou fichier `server/.env` :
-`MYSQL_HOST` (défaut `10.255.78.147`), `MYSQL_USER`/`MYSQL_PASSWORD` (`parking`),
-`MYSQL_DB` (`parking`), `PORT` (`5001`), `PLAQUE_FOURNISSEUR`, `PLAQUE_API_TOKEN`.
+`MYSQL_HOST` (adresse de la Raspberry), `MYSQL_USER`/`MYSQL_PASSWORD` (compte de la
+base `parking` — voir la documentation interne), `MYSQL_DB` (`parking`), `PORT` (`5001`),
+`PLAQUE_FOURNISSEUR`, `PLAQUE_API_TOKEN`.
 
 ### 2. ESP32
 1. Arduino IDE : bibliothèques **MFRC522** (GithubCommunity) et **ESP32Servo** (Kevin Harrington).
@@ -66,7 +67,7 @@ Réglages par variables d'environnement ou fichier `server/.env` :
    si le PC se reconnecte) et `SERVEUR_CENTRAL`.
 3. Carte **ESP32 Dev Module**, téléverser. **Fermer le Serial Monitor avant de téléverser**,
    sinon le port est occupé. Si `Connecting...` bloque : maintenir **BOOT**.
-4. Serial Monitor à **115200** : `Connexion au Wi-Fi S22+ ... OK` puis `Pret. Passez un badge...`
+4. Serial Monitor à **115200** : `Connexion au Wi-Fi ... OK` puis `Pret. Passez un badge...`
 
 ## API du serveur
 
@@ -80,7 +81,7 @@ Réglages par variables d'environnement ou fichier `server/.env` :
 | GET / PUT | `/api/vehicules/<plaque>` | Fiche du véhicule (service de plaques ou saisie manuelle) |
 | GET | `/api/sante` | Test de connexion à la base centrale |
 
-L'ESP32 refuse aussi l'entrée (`parking_complet`) si `GET http://10.255.78.147:5000/api/etat`
+L'ESP32 refuse aussi l'entrée (`parking_complet`) si `GET http://<IP_DE_LA_PI>:5000/api/etat`
 indique `"libres": 0`. Si le serveur central ne répond pas, l'abonné n'est pas bloqué.
 
 ## Base de données (tables utilisées dans `parking`)
@@ -115,7 +116,7 @@ jamais le propriétaire du véhicule (donnée personnelle).
 | `serveur_injoignable` | Serveur arrêté, ou adresse `SERVEUR` à mettre à jour |
 | Badge jamais détecté | Mauvais type de badge (125 kHz, DESFire), ou fils du lecteur |
 | Accès autorisé mais la barrière ne bouge pas | Fils du servo : orange→D13, rouge→VIN, marron→GND |
-| `/api/sante` en erreur | Raspberry éteinte ou PC pas sur le Wi-Fi `S22+ ` |
+| `/api/sante` en erreur | Raspberry éteinte ou PC pas sur le Wi-Fi du projet |
 
 ## À faire
 

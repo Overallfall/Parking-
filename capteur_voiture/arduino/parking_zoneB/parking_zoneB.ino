@@ -30,10 +30,10 @@
 #include "rgb_lcd.h"
 
 // ================== A MODIFIER ==================
-const char* WIFI_SSID = "S22+";     // les espaces avant/apres sont geres tout seuls
+const char* WIFI_SSID = "NOM_DU_WIFI";     // les espaces avant/apres sont geres tout seuls
 const char* WIFI_MDP  = "MOT_DE_PASSE";   // a remplir, ne pas mettre sur GitHub
 // Adresse IP du PC qui fait tourner serveur.js, sans "/" a la fin
-const char* SERVEUR   = "http://10.255.78.50:3000";
+const char* SERVEUR   = "http://IP_DU_PC:3000";
 // ================================================
 
 const int SEUIL_CM = 15;          // en dessous de 15 cm => une voiture est la

@@ -25,6 +25,8 @@ des places de la zone B et une station de surveillance de la qualité de l'air.
   et historique d'occupation.
 - **Station Air** — relevés de gaz, température et humidité, courbes, alertes et
   export CSV.
+- **Abonnés RFID** — validation des badges, contrôle de la validité de l'abonnement
+  et journal des passages.
 
 ---
 
@@ -69,26 +71,33 @@ couper le Wi-Fi pour sortir gratuitement.
 ├── database_centrale_parking.sql     Schéma complet de la base centrale
 ├── importer_bdd_centrale.py          Import automatique du schéma
 │
-├── serveur.js                        Zone B : serveur Node.js local
-├── interface.html                    Zone B : page de supervision
-├── LANCER_PARKING.bat                Zone B : lancement Windows
+├── acces visiteur et paiement/       Borne visiteurs (firmware + serveur Flask)
+│   ├── platformio.ini
+│   ├── include/                      Configuration du firmware
+│   ├── src/main.cpp                  Firmware (machine à états non bloquante)
+│   ├── lib/                          Bibliothèque LCD locale
+│   └── server/
+│       ├── app.py                    Routes Flask et API JSON
+│       ├── parking.py                Règles métier (tarifs, codes, places)
+│       ├── db.py                     Accès MySQL
+│       ├── schema.sql
+│       └── templates/ + static/      Caisse et dashboard
 │
-├── station_air/                      Station qualité de l'air (PHP)
-│   ├── enregistrer.php               Réception des mesures ESP32
-│   ├── index.php                     Page web (jauges, courbes, alertes)
-│   └── config.example.php            Modèle de configuration
+├── capteur_voiture/                  Zone B (ESP32 + Node.js + SQLite)
+│   ├── arduino/                      Programmes ESP32 (principal + secours)
+│   ├── serveur.js                    Serveur local (port 3000)
+│   ├── interface.html                Page de supervision de la zone B
+│   ├── docs/                         Documentation de la base locale
+│   └── tests/                        Programmes de test du matériel
 │
-└── acces visiteur et paiement/       Borne visiteurs (firmware + serveur)
-    ├── platformio.ini
-    ├── include/                      Configuration du firmware
-    ├── src/main.cpp                  Firmware (machine à états non bloquante)
-    ├── lib/                          Bibliothèque LCD locale
-    └── server/
-        ├── app.py                    Routes Flask et API JSON
-        ├── parking.py                Règles métier (tarifs, codes, places)
-        ├── db.py                     Accès MySQL
-        ├── schema.sql
-        └── templates/ + static/      Caisse et dashboard
+├── Entrer Parking/                   Barrière d'entrée des abonnés (RFID)
+│   ├── esp32/                        Programme ESP32 (RC522 + servomoteur)
+│   └── server/                       Serveur Flask des abonnés
+│
+└── station_air/                      Station qualité de l'air (PHP)
+    ├── enregistrer.php               Réception des mesures ESP32
+    ├── index.php                     Page web (jauges, courbes, alertes)
+    └── config.example.php            Modèle de configuration
 ```
 
 ---

@@ -15,5 +15,5 @@
   #define WIFI_SSID     "CHANGER_MOI"
   #define WIFI_PASSWORD "CHANGER_MOI"
   #define SERVEUR_URL   "http://192.168.1.100:5000"
-  #define API_KEY       "parking-2026"
+  #define API_KEY       "change-moi"
 #endif
