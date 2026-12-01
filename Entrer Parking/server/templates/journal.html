@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titre %}Journal – Parking{% endblock %}
+{% block nav_journal %}actif{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <h2>Journal des entrées et des refus <small style="color:var(--gris);font-weight:400">(mise à jour automatique)</small></h2>
+  <div class="tableau">
+    <table>
+      <thead><tr><th>Heure</th><th>Résultat</th><th>Source</th><th>Badge / ticket</th><th>Abonné</th><th>Véhicule</th><th>Raison du refus</th></tr></thead>
+      <tbody id="lignes"><tr><td colspan="7" class="vide">Chargement…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+  async function charger() {
+    try {
+      const r = await fetch("/api/evenements?limite=200");
+      const evts = await r.json();
+      const tbody = document.getElementById("lignes");
+      tbody.replaceChildren();
+      if (!evts.length) {
+        const tr = el("tr"); const td = el("td", "Aucun événement pour l'instant.", "vide");
+        td.colSpan = 7; tr.append(td); tbody.append(tr); return;
+      }
+      for (const e of evts) {
+        const tr = el("tr");
+        tr.append(el("td", e.heure));
+        const res = el("td");
+        res.append(e.type === "entree" ? el("span", "Entrée", "badge ok") : el("span", "Refus", "badge ko"));
+        tr.append(res);
+        tr.append(el("td", e.source === "badge" ? "Badge" : "Ticket visiteur"));
+        const id = el("td"); id.append(el("code", e.identifiant)); tr.append(id);
+        tr.append(el("td", e.nom || "—"));
+        tr.append(el("td", e.vehicule || "—"));
+        tr.append(el("td", e.raison_texte || ""));
+        tbody.append(tr);
+      }
+    } catch (err) { /* serveur momentanément indisponible : on réessaie */ }
+  }
+  charger();
+  setInterval(charger, 3000);
+</script>
+{% endblock %}

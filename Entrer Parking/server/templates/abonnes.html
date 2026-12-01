@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block titre %}Abonnés – Parking{% endblock %}
+{% block nav_abonnes %}actif{% endblock %}
+{% block contenu %}
+<div class="carte">
+  <h2>Ajouter un abonné</h2>
+  <form id="ajout" class="ligne">
+    <label>UID du badge<input name="uid" placeholder="D9:78:EB:9D" required></label>
+    <label>Nom<input name="nom" required></label>
+    <label>Prénom<input name="prenom"></label>
+    <label>Immatriculation<input name="immatriculation" placeholder="AB-123-CD"></label>
+    <label>Fin d'abonnement<input name="date_fin" type="date" required></label>
+    <button class="principal" type="submit">Ajouter</button>
+  </form>
+  <div id="apercu-vehicule" class="message" style="color:var(--gris)"></div>
+  <div id="message" class="message"></div>
+  <p style="color:var(--gris);font-size:13px;margin:8px 0 0">
+    Astuce : passez le badge devant le lecteur, puis copiez son UID depuis le journal (ligne « Badge inconnu »).
+  </p>
+</div>
+
+<div class="carte">
+  <h2>Abonnés</h2>
+  <div class="tableau">
+    <table>
+      <thead><tr><th>Nom</th><th>UID du badge</th><th>Véhicule</th><th>Fin d'abonnement</th><th>État</th><th>Actions</th></tr></thead>
+      <tbody id="lignes"><tr><td colspan="6" class="vide">Chargement…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+  const msg = document.getElementById("message");
+  function afficher(texte, ok) { msg.textContent = texte; msg.style.color = ok ? "var(--vert)" : "var(--rouge)"; }
+
+  async function api(methode, url, corps) {
+    const r = await fetch(url, { method: methode, headers: { "Content-Type": "application/json" },
+                                 body: corps ? JSON.stringify(corps) : undefined });
+    const donnees = r.status === 204 ? null : await r.json();
+    if (!r.ok) throw new Error(donnees && donnees.erreur ? donnees.erreur : "Erreur " + r.status);
+    return donnees;
+  }
+
+  // Colonne « Véhicule » : plaque + fiche (service de plaques ou saisie manuelle)
+  function celluleVehicule(a) {
+    const td = el("td");
+    if (!a.immatriculation) { td.textContent = "—"; return td; }
+    td.append(el("code", a.immatriculation));
+    if (a.vehicule) {
+      const v = a.vehicule;
+      const texte = [v.marque, v.modele, v.annee && "(" + v.annee + ")",
+                     v.couleur && v.couleur.toLowerCase()].filter(Boolean).join(" ");
+      const info = el("div", texte); info.style.fontSize = "13px";
+      info.title = (v.energie ? v.energie + " · " : "") +
+                   (v.mise_en_circulation ? "1re mise en circulation " + v.mise_en_circulation + " · " : "") +
+                   (v.source === "api" ? "source : service de plaques" : "saisi à la main");
+      td.append(info);
+      return td;
+    }
+    const zone = el("div"); zone.style.marginTop = "4px";
+    const bChercher = el("button", "Identifier");
+    bChercher.title = "Demander la marque et le modèle au service de plaques";
+    bChercher.addEventListener("click", async () => {
+      try { await api("GET", "/api/vehicules/" + encodeURIComponent(a.immatriculation) + "?rafraichir=1");
+            afficher("Véhicule identifié.", true); charger(); }
+      catch (e) { afficher(e.message, false); }
+    });
+    const bSaisir = el("button", "Saisir"); bSaisir.style.marginLeft = "4px";
+    bSaisir.addEventListener("click", async () => {
+      const marque = prompt("Marque du véhicule " + a.immatriculation + " :"); if (marque === null) return;
+      const modele = prompt("Modèle :") ?? "";
+      const couleur = prompt("Couleur :") ?? "";
+      const annee = (prompt("Année de mise en circulation (ex. 2019) :") ?? "").trim();
+      const mise_en_circulation = /^[0-9]{4}$/.test(annee) ? annee + "-01-01" : null;
+      try { await api("PUT", "/api/vehicules/" + encodeURIComponent(a.immatriculation),
+                      { marque, modele, couleur, mise_en_circulation });
+            afficher("Véhicule enregistré.", true); charger(); }
+      catch (e) { afficher(e.message, false); }
+    });
+    zone.append(bChercher, bSaisir); td.append(zone);
+    return td;
+  }
+
+  async function charger() {
+    const abonnes = await api("GET", "/api/abonnes");
+    const tbody = document.getElementById("lignes");
+    tbody.replaceChildren();
+    if (!abonnes.length) {
+      const tr = el("tr"); const td = el("td", "Aucun abonné.", "vide"); td.colSpan = 6; tr.append(td); tbody.append(tr); return;
+    }
+    for (const a of abonnes) {
+      const tr = el("tr");
+      tr.append(el("td", (a.prenom + " " + a.nom).trim()));
+      const tdUid = el("td"); tdUid.append(el("code", a.uid)); tr.append(tdUid);
+      tr.append(celluleVehicule(a));
+
+      const tdDate = el("td");
+      const inDate = el("input"); inDate.type = "date"; inDate.value = a.date_fin || "";
+      inDate.addEventListener("change", async () => {
+        try { await api("PUT", "/api/abonnes/" + a.id, { date_fin: inDate.value }); afficher("Date de fin modifiée.", true); charger(); }
+        catch (e) { afficher(e.message, false); }
+      });
+      tdDate.append(inDate); tr.append(tdDate);
+
+      const tdEtat = el("td");
+      if (!a.actif) tdEtat.append(el("span", "Suspendu", "badge ko"));
+      else if (a.expire) tdEtat.append(el("span", "Expiré", "badge warn"));
+      else tdEtat.append(el("span", "Actif", "badge ok"));
+      tr.append(tdEtat);
+
+      const tdAct = el("td");
+      const bSusp = el("button", a.actif ? "Suspendre" : "Réactiver");
+      bSusp.addEventListener("click", async () => {
+        try { await api("PUT", "/api/abonnes/" + a.id, { actif: !a.actif }); charger(); }
+        catch (e) { afficher(e.message, false); }
+      });
+      const bSuppr = el("button", "Supprimer", "danger");
+      bSuppr.style.marginLeft = "6px";
+      bSuppr.addEventListener("click", async () => {
+        if (!confirm("Supprimer " + (a.prenom + " " + a.nom).trim() + " et l'historique de ses passages ?")) return;
+        try { await api("DELETE", "/api/abonnes/" + a.id); charger(); }
+        catch (e) { afficher(e.message, false); }
+      });
+      tdAct.append(bSusp, bSuppr); tr.append(tdAct);
+      tbody.append(tr);
+    }
+  }
+
+  // Dès qu'une plaque complète est tapée : marque, modèle et année du véhicule
+  const champPlaque = document.querySelector("input[name=immatriculation]");
+  const apercu = document.getElementById("apercu-vehicule");
+  let minuteur = null, derniere = "";
+  champPlaque.addEventListener("input", () => {
+    clearTimeout(minuteur);
+    const brut = champPlaque.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    if (!/^[A-Z]{2}[0-9]{3}[A-Z]{2}$/.test(brut)) { apercu.textContent = ""; derniere = ""; return; }
+    if (brut === derniere) return;
+    minuteur = setTimeout(async () => {
+      derniere = brut;
+      apercu.style.color = "var(--gris)";
+      apercu.textContent = "Recherche du véhicule…";
+      try {
+        const v = await api("GET", "/api/vehicules/" + brut);
+        apercu.style.color = "var(--vert)";
+        apercu.textContent = "🚗 " + [v.marque, v.modele].filter(Boolean).join(" ") +
+          (v.annee ? " — " + v.annee : "") + (v.couleur ? " — " + v.couleur.toLowerCase() : "") +
+          (v.energie ? " — " + v.energie.toLowerCase() : "");
+      } catch (e) {
+        apercu.style.color = "var(--orange)";
+        apercu.textContent = "Véhicule non identifié (" + e.message + "). Vous pourrez le saisir après l'ajout.";
+      }
+    }, 600);
+  });
+
+  document.getElementById("ajout").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    try {
+      await api("POST", "/api/abonnes", Object.fromEntries(f));
+      afficher("Abonné ajouté.", true); ev.target.reset(); dateParDefaut(); apercu.textContent = ""; derniere = ""; charger();
+    } catch (e) { afficher(e.message, false); }
+  });
+
+  // date de fin par défaut : dans un an
+  function dateParDefaut() {
+    const d = new Date(); d.setFullYear(d.getFullYear() + 1);
+    document.querySelector("input[name=date_fin]").value = d.toISOString().slice(0, 10);
+  }
+  dateParDefaut();
+  charger();
+</script>
+{% endblock %}

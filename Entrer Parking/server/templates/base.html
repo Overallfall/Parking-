@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titre %}Parking{% endblock %}</title>
+<style>
+  :root { --fond:#f4f5f7; --carte:#fff; --texte:#1d2330; --gris:#6b7280; --bord:#e3e5ea;
+          --vert:#15803d; --vert-fond:#dcfce7; --rouge:#b91c1c; --rouge-fond:#fee2e2;
+          --orange:#b45309; --orange-fond:#fef3c7; --bleu:#1d4ed8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--fond); color:var(--texte); }
+  header { background:#1d2330; color:#fff; padding:14px 24px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; margin-right:auto; }
+  header a { color:#cbd5e1; text-decoration:none; font-weight:500; }
+  header a.actif { color:#fff; border-bottom:2px solid #fff; padding-bottom:2px; }
+  main { max-width:1100px; margin:24px auto; padding:0 16px; }
+  .carte { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:18px; margin-bottom:20px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--bord); }
+  th { color:var(--gris); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; }
+  .ok { background:var(--vert-fond); color:var(--vert); }
+  .ko { background:var(--rouge-fond); color:var(--rouge); }
+  .warn { background:var(--orange-fond); color:var(--orange); }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:13px; }
+  form.ligne { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--gris); gap:4px; }
+  input { font:inherit; padding:7px 9px; border:1px solid var(--bord); border-radius:6px; }
+  button { font:inherit; padding:7px 14px; border-radius:6px; border:1px solid var(--bord); background:#fff; cursor:pointer; }
+  button.principal { background:var(--bleu); color:#fff; border-color:var(--bleu); }
+  button.danger { color:var(--rouge); }
+  .message { margin-top:10px; font-size:14px; min-height:1.2em; }
+  .vide { color:var(--gris); text-align:center; padding:24px; }
+  .tableau { overflow-x:auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🅿️ Parking – Barrière d'entrée</h1>
+  <a href="/" class="{% block nav_journal %}{% endblock %}">Journal</a>
+  <a href="/abonnes" class="{% block nav_abonnes %}{% endblock %}">Abonnés</a>
+  <a href="http://10.255.78.147:5000/dashboard">Supervision centrale ↗</a>
+</header>
+<main>
+{% block contenu %}{% endblock %}
+</main>
+<script>
+  function el(tag, texte, classe) {
+    const e = document.createElement(tag);
+    if (texte !== undefined) e.textContent = texte;
+    if (classe) e.className = classe;
+    return e;
+  }
+</script>
+{% block script %}{% endblock %}
+</body>
+</html>
