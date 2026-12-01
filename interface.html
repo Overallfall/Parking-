@@ -125,7 +125,7 @@ async function rafraichir() {
   const msg = etat.message.normalize('NFD').replace(/[̀-ͯ]/g, '');
   const l2 = etat.libres === 0 ? centrer('COMPLET') : ligne20('Places libres : ' + etat.libres);
   document.getElementById('lcd').textContent =
-    [centrer('SMARTPARKING'), l2, ligne20(msg.slice(0, 20)), ligne20(msg.slice(20, 40))].join('\n');
+    [centrer('PARKING INTELLIGENT'), l2, ligne20(msg.slice(0, 20)), ligne20(msg.slice(20, 40))].join('\n');
 
   // Historique
   const corps = document.getElementById('historique');

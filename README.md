@@ -522,7 +522,7 @@ Tant que `LED_PRESENTES = false`, le rétroéclairage sert de voyant :
    `http://localhost:3000`). Laisser la fenêtre noire ouverte.
 2. Téléverser le sketch de la zone B, moniteur série à **115200**.
 
-Attendu : `SMARTPARKING / Demarrage...`, `WiFi OK` + IP, puis le panneau vert
+Attendu : `PARKING INTELLIGENT / Demarrage...`, `WiFi OK` + IP, puis le panneau vert
 `Places libres: 6`. À chaque passage de main :
 `Envoi place B1 (occupee) -> code HTTP 200`. À 6 places occupées : **COMPLET**
 et écran rouge.
