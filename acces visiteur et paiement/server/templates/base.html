@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Parking{% endblock %} · SmartParking BTS CIEL</title>
+  <title>{% block title %}Parking{% endblock %} · SmartParking</title>
 
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/material-symbols.css') }}">
@@ -119,7 +119,6 @@
         </span>
         <span class="leading-tight">
           <span class="block font-headline-sm text-headline-sm font-bold text-on-surface">SmartParking</span>
-          <span class="block font-label-sm text-label-sm uppercase tracking-[0.18em] text-tertiary">BTS CIEL IoT Station</span>
         </span>
       </a>
 
@@ -150,7 +149,7 @@
         </span>
         <span class="hidden items-center gap-space-xs rounded-full border border-outline-variant/40 bg-surface-container px-space-md py-space-xs font-label-sm text-label-sm text-on-surface-variant lg:flex">
           <span class="material-symbols-outlined text-[14px] text-secondary">admin_panel_settings</span>
-          Admin BTS CIEL
+          Admin SmartParking
         </span>
       </div>
     </div>
@@ -162,7 +161,7 @@
 
   <footer class="mt-space-xl border-t border-outline-variant/30 bg-surface-container-lowest/80 py-space-lg">
     <div class="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-between gap-space-sm px-gutter-lg font-body-sm text-body-sm text-on-surface-variant md:flex-row">
-      <div>SmartParking BTS CIEL © 2026 · ESP32 · Flask · MySQL</div>
+      <div>SmartParking © 2026 · ESP32 · Flask · MySQL</div>
       <div class="flex flex-wrap items-center gap-space-lg font-label-code text-label-code text-outline">
         <span>API: HTTP/JSON</span>
         <span>SERVEUR: {{ request.host }}</span>

@@ -1,4 +1,4 @@
-# Parking Intelligent — BTS CIEL
+# SmartParking
 
 Documentation **unique** du projet. Elle remplace les anciens fichiers :
 `A_LIRE_DABORD.md`, `BASE_DE_DONNEES.md`, `GUIDE_BASE_DE_DONNEES_CENTRALE.md`,
@@ -522,7 +522,7 @@ Tant que `LED_PRESENTES = false`, le rétroéclairage sert de voyant :
    `http://localhost:3000`). Laisser la fenêtre noire ouverte.
 2. Téléverser le sketch de la zone B, moniteur série à **115200**.
 
-Attendu : `PARKING BTS / Demarrage...`, `WiFi OK` + IP, puis le panneau vert
+Attendu : `SMARTPARKING / Demarrage...`, `WiFi OK` + IP, puis le panneau vert
 `Places libres: 6`. À chaque passage de main :
 `Envoi place B1 (occupee) -> code HTTP 200`. À 6 places occupées : **COMPLET**
 et écran rouge.
@@ -751,7 +751,7 @@ dans `parking`.
 ### 8.4 Prompt prêt à coller dans un assistant
 
 ```text
-Je reprends un projet BTS CIEL « Parking intelligent » (ESP32 + Flask + MySQL +
+Je reprends le projet SmartParking (ESP32 + Flask + MySQL +
 Raspberry Pi). Lis le README.md à la racine du dépôt : il contient toute la
 documentation (infrastructure, base `parking`, modules Mission 4 / 7 / Station Air).
 

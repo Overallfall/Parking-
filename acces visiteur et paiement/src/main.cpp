@@ -11,7 +11,7 @@
 
 // ====================================================================
 //                 MINI-PROJET PARKING INTELLIGENT
-//          MISSION 7 : ACCÈS VISITEURS ET PAIEMENT (BTS CIEL)
+//          MISSION 7 : ACCÈS VISITEURS ET PAIEMENT - SMARTPARKING
 //
 //  L'ESP32 est l'automate de terrain :
 //    - Il communique en Wi-Fi / HTTP JSON avec le serveur Flask

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parking intelligent - Zone B</title>
+<title>SmartParking - Zone B</title>
 <style>
   :root { --fond:#10141c; --carte:#1a2030; --texte:#e8ecf4; --doux:#8b95ab; --vert:#2ecc71; --rouge:#e74c3c; --bleu:#3498db; }
   * { box-sizing: border-box; }
@@ -48,7 +48,7 @@
 <body>
 <main>
   <header>
-    <h1>Parking intelligent - Zone B</h1>
+    <h1>SmartParking - Zone B</h1>
     <p class="sous">Mise à jour automatique toutes les 2 secondes</p>
   </header>
 
@@ -125,7 +125,7 @@ async function rafraichir() {
   const msg = etat.message.normalize('NFD').replace(/[̀-ͯ]/g, '');
   const l2 = etat.libres === 0 ? centrer('COMPLET') : ligne20('Places libres : ' + etat.libres);
   document.getElementById('lcd').textContent =
-    [centrer('PARKING INTELLIGENT'), l2, ligne20(msg.slice(0, 20)), ligne20(msg.slice(20, 40))].join('\n');
+    [centrer('SMARTPARKING'), l2, ligne20(msg.slice(0, 20)), ligne20(msg.slice(20, 40))].join('\n');
 
   // Historique
   const corps = document.getElementById('historique');

@@ -1,4 +1,4 @@
-"""Serveur du parking intelligent (BTS CIEL).
+"""Serveur SmartParking.
 
 Roles :
   - API JSON pour la borne ESP32 (entree, sortie, etat)

@@ -10,7 +10,7 @@
       <span class="h-3 w-3 animate-pulse rounded-full bg-secondary shadow-[0_0_12px_rgba(78,222,163,0.8)]"></span>
       <span class="font-label-code text-label-code text-tertiary">STATION-CAISSE #01 • BORNE VISITEUR ACTIF</span>
       <span class="hidden text-outline-variant sm:inline">|</span>
-      <span class="hidden font-body-sm text-body-sm text-on-surface-variant sm:inline">Mode démonstration pédagogique BTS CIEL</span>
+      <span class="hidden font-body-sm text-body-sm text-on-surface-variant sm:inline">Mode démonstration · SmartParking</span>
     </div>
     <div class="flex items-center gap-space-md font-label-code text-label-code text-on-surface-variant">
       <span class="flex items-center gap-space-xs text-secondary">
@@ -97,7 +97,7 @@
         </div>
         <p class="font-body-sm text-body-sm text-on-surface-variant">
           appuyez sur <strong class="text-tertiary">*</strong> pour créer un ticket.
-          Le code reste affiché <strong class="text-on-surface">20 secondes</strong> sur l'écran d'entrée.
+          Le code reste affiché <strong class="text-on-surface">10 secondes</strong> sur l'écran d'entrée.
         </p>
       </div>
     </section>
@@ -123,7 +123,7 @@
         <div class="flex items-center justify-between rounded-lg bg-surface-container-lowest px-space-md py-space-xs">
           <div class="flex items-center gap-space-xs font-label-code text-label-code text-primary">
             <span class="material-symbols-outlined text-[16px]">speed</span>
-            <span>BTS CIEL IoT Acceleration</span>
+            <span>SmartParking</span>
           </div>
           <span class="font-label-sm text-label-sm text-on-surface-variant">
             {% if config.ACCELERATION_TEMPS|int == 60 %}1 s réelle = 1 min parking{% elif config.ACCELERATION_TEMPS|int == 1 %}Temps réel{% else %}×{{ config.ACCELERATION_TEMPS }}{% endif %}
