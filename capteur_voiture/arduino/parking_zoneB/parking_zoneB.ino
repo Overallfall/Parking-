@@ -29,12 +29,18 @@
 #include <Wire.h>
 #include "rgb_lcd.h"
 
-// ================== A MODIFIER ==================
-const char* WIFI_SSID = "NOM_DU_WIFI";     // les espaces avant/apres sont geres tout seuls
-const char* WIFI_MDP  = "MOT_DE_PASSE";   // a remplir, ne pas mettre sur GitHub
-// Adresse IP du PC qui fait tourner serveur.js, sans "/" a la fin
-const char* SERVEUR   = "http://IP_DU_PC:3000";
-// ================================================
+// ================== CONFIGURATION LOCALE ==================
+// Les vraies valeurs (Wi-Fi, adresse du serveur) sont dans "secrets.h",
+// un fichier local ignore par Git. Modele fourni : secrets.example.h
+#if __has_include("secrets.h")
+  #include "secrets.h"
+#else
+  const char* WIFI_SSID = "NOM_DU_WIFI";     // les espaces avant/apres sont geres tout seuls
+  const char* WIFI_MDP  = "MOT_DE_PASSE";   // a remplir, ne pas mettre sur GitHub
+  // Serveur central SmartParking sur la Raspberry Pi, sans "/" a la fin
+  const char* SERVEUR   = "http://IP_DE_LA_PI:5000";
+#endif
+// ==========================================================
 
 const int SEUIL_CM = 15;          // en dessous de 15 cm => une voiture est la
 const int NB_CONFIRMATIONS = 3;   // 3 mesures identiques de suite (anti-parasites)

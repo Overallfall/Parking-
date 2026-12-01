@@ -1,5 +1,5 @@
 -- ============================================================================
--- BASE DE DONNÉES CENTRALE DU PARKING INTELLIGENT (BTS CIEL)
+-- BASE DE DONNÉES CENTRALE DU PARKING INTELLIGENT (SmartParking)
 -- Fichier : database_centrale_parking.sql
 -- 
 -- Cette base unique regroupe l'ensemble des 4 missions du projet :

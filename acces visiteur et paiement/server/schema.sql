@@ -1,5 +1,5 @@
 -- =====================================================================
---  Base de donnees du projet "Parking intelligent" - BTS CIEL
+--  Base de donnees du projet SmartParking
 --  Execution :  mysql -u root -p < schema.sql
 --  (ou plus simple : python init_db.py)
 -- =====================================================================

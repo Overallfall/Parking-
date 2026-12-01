@@ -43,28 +43,44 @@ DESFire ne sont pas lus de façon fiable par le RC522.
 
 ## Mise en route
 
-### 1. Serveur des abonnés
-Le PC (ou la Raspberry) doit être sur le Wi-Fi du projet (2,4 GHz).
+### 1. Serveur des abonnés (sur la Raspberry Pi)
 
-- Windows : double-clic sur `server/lancer_serveur.bat`
-- Linux / Raspberry : `cd server && pip install -r requirements.txt && python app.py`
+Le serveur tourne sur la Raspberry Pi, à côté du serveur central (port 5000).
+Il écoute sur le port **5001** et utilise la base MySQL `parking` de la Pi.
 
-La fenêtre affiche l'adresse à mettre dans l'ESP32, par exemple `http://<IP_DU_PC>:5001`.
-Vérification de la base : <http://localhost:5001/api/sante> doit répondre `"ok": true`.
+```bash
+cd ~/Parking-/"Entrer Parking"/server
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python app.py
+```
+
+Vérification : `http://<IP_DE_LA_PI>:5001/api/sante` doit répondre `"ok": true`.
+
+Pour un démarrage automatique, voir la documentation interne (service `systemd`).
 
 Au premier lancement, le serveur complète la base centrale **sans rien casser** :
 ajout de la colonne `date_fin` à `abonnes` et création de la table `vehicules`.
 
 Réglages par variables d'environnement ou fichier `server/.env` :
-`MYSQL_HOST` (adresse de la Raspberry), `MYSQL_USER`/`MYSQL_PASSWORD` (compte de la
+`MYSQL_HOST` (`127.0.0.1` sur la Pi), `MYSQL_USER`/`MYSQL_PASSWORD` (compte de la
 base `parking` — voir la documentation interne), `MYSQL_DB` (`parking`), `PORT` (`5001`),
 `PLAQUE_FOURNISSEUR`, `PLAQUE_API_TOKEN`.
 
 ### 2. ESP32
+
 1. Arduino IDE : bibliothèques **MFRC522** (GithubCommunity) et **ESP32Servo** (Kevin Harrington).
-2. Ouvrir `esp32/barriere_abonnes/barriere_abonnes.ino`, vérifier en haut :
-   `WIFI_SSID`, `WIFI_MDP`, `SERVEUR` (**adresse affichée par le serveur**, elle peut changer
-   si le PC se reconnecte) et `SERVEUR_CENTRAL`.
+2. Copier `esp32/barriere_abonnes/secrets.example.h` en `esp32/barriere_abonnes/secrets.h`,
+   puis renseigner le Wi-Fi et les deux adresses :
+
+```cpp
+const char* WIFI_SSID = "NOM_DU_WIFI";
+const char* WIFI_MDP  = "MOT_DE_PASSE";
+const char* SERVEUR   = "http://IP_DE_LA_PI:5001";   // serveur des abonnés
+const char* SERVEUR_CENTRAL = "http://IP_DE_LA_PI:5000"; // places libres
+```
+
+   `secrets.h` est ignoré par Git : les vraies valeurs ne sont jamais publiées.
 3. Carte **ESP32 Dev Module**, téléverser. **Fermer le Serial Monitor avant de téléverser**,
    sinon le port est occupé. Si `Connecting...` bloque : maintenir **BOOT**.
 4. Serial Monitor à **115200** : `Connexion au Wi-Fi ... OK` puis `Pret. Passez un badge...`
@@ -121,5 +137,5 @@ jamais le propriétaire du véhicule (donnée personnelle).
 ## À faire
 
 - [ ] Capteur infrarouge de présence (D27 via optocoupleur) : la barrière ne se referme jamais sur un véhicule (déjà prévu dans le code)
-- [ ] Installer le serveur des abonnés directement sur la Raspberry (adresse fixe)
+- [x] Installer le serveur des abonnés directement sur la Raspberry (adresse fixe)
 - [ ] Ouverture par ticket visiteur (mission 7) si leur borne doit commander cette barrière

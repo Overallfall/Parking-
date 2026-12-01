@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parking intelligent - Zone B</title>
+<title>SmartParking - Zone B</title>
 <style>
   :root { --fond:#10141c; --carte:#1a2030; --texte:#e8ecf4; --doux:#8b95ab; --vert:#2ecc71; --rouge:#e74c3c; --bleu:#3498db; }
   * { box-sizing: border-box; }
@@ -12,6 +12,9 @@
   h1 { margin:0 0 4px; font-size:1.5rem; }
   h2 { margin:0 0 12px; font-size:1.1rem; }
   .sous { color:var(--doux); margin:0; }
+  .liens { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; }
+  .liens a { color:var(--bleu); font-size:.9rem; text-decoration:none; }
+  .liens a:hover { text-decoration:underline; }
   section { background:var(--carte); border-radius:12px; padding:16px; }
   .places { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; }
   .place { border-radius:10px; padding:14px; text-align:center; border:2px solid transparent; }
@@ -48,8 +51,12 @@
 <body>
 <main>
   <header>
-    <h1>Parking intelligent - Zone B</h1>
+    <h1>SmartParking - Zone B</h1>
     <p class="sous">Mise à jour automatique toutes les 2 secondes</p>
+    <div class="liens">
+      <a href="{{ url_for('dashboard') }}">← Supervision centrale</a>
+      <a href="{{ url_for('paiement') }}">Caisse visiteurs</a>
+    </div>
   </header>
 
   <section>
@@ -81,7 +88,7 @@
   </section>
 
   <section>
-    <h2>Base de données (SQLite - fichier base.db)</h2>
+    <h2>Base de données (MySQL centrale)</h2>
     <p class="chemin" id="cheminBase">...</p>
     <div class="onglets" id="onglets"></div>
     <table>
@@ -107,7 +114,7 @@ function centrer(texte) {
 }
 
 async function rafraichir() {
-  const reponse = await fetch('/api/etat');
+  const reponse = await fetch('/api/zoneb/etat');
   const etat = await reponse.json();
 
   // Places zone B
@@ -152,7 +159,7 @@ async function rafraichir() {
         bouton.id = 'simu' + zone + n;
         bouton.textContent = zone + n;
         bouton.onclick = async () => {
-          const actuel = (await (await fetch('/api/etat')).json()).places[zone + n];
+          const actuel = (await (await fetch('/api/zoneb/etat')).json()).places[zone + n];
           await envoyer('/api/place', { zone, place: n, occupee: !actuel });
           rafraichir();
         };
@@ -185,15 +192,15 @@ document.getElementById('effacer').addEventListener('click', async () => {
 let tableAffichee = 'places';
 const SQL_EXEMPLE = {
   places:     "SELECT zone, numero, occupee, maj FROM places ORDER BY zone, numero;",
-  historique: "SELECT id, date, zone, numero, occupee FROM historique\nORDER BY id DESC LIMIT 100;",
-  messages:   "SELECT id, date, texte FROM messages ORDER BY id DESC LIMIT 50;"
+  historique: "SELECT id, date, zone, numero, occupee FROM historique_places\nORDER BY id DESC LIMIT 100;",
+  messages:   "SELECT id, date, texte FROM messages_panneau ORDER BY id DESC LIMIT 50;"
 };
 
 async function rafraichirBase() {
-  const base = await (await fetch('/api/base')).json();
+  const base = await (await fetch('/api/zoneb/base')).json();
   document.getElementById('cheminBase').textContent = base.fichier;
 
-  // Onglets : places (6) | historique (24) | messages (3)
+  // Onglets : places | historique | messages
   const onglets = document.getElementById('onglets');
   onglets.innerHTML = '';
   for (const nom of ['places', 'historique', 'messages']) {

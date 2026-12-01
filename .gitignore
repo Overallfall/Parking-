@@ -28,3 +28,7 @@ INFOS_INTERNES.md
 **/include/secrets.h
 **/secrets.h
 station_air/config.php
+
+# Base SQLite locale (mode hors ligne)
+**/base.db
+

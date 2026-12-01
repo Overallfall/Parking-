@@ -78,15 +78,16 @@ couper le Wi-Fi pour sortir gratuitement.
 │   ├── lib/                          Bibliothèque LCD locale
 │   └── server/
 │       ├── app.py                    Routes Flask et API JSON
+│       ├── zoneb.py                  Zone B : places, panneau, historique
 │       ├── parking.py                Règles métier (tarifs, codes, places)
 │       ├── db.py                     Accès MySQL
 │       ├── schema.sql
-│       └── templates/ + static/      Caisse et dashboard
+│       └── templates/ + static/      Caisse, dashboard et page Zone B
 │
-├── capteur_voiture/                  Zone B (ESP32 + Node.js + SQLite)
+├── capteur_voiture/                  Zone B (ESP32, intégrée au serveur central)
 │   ├── arduino/                      Programmes ESP32 (principal + secours)
-│   ├── serveur.js                    Serveur local (port 3000)
-│   ├── interface.html                Page de supervision de la zone B
+│   ├── serveur.js                    Serveur local hors ligne (port 3000)
+│   ├── interface.html                Page de supervision hors ligne
 │   ├── docs/                         Documentation de la base locale
 │   └── tests/                        Programmes de test du matériel
 │
@@ -116,7 +117,8 @@ copy .env.example .env      # puis renseigner les accès MySQL
 .\.venv\Scripts\python.exe app.py
 ```
 
-Pages : `/` (accueil), `/paiement` (caisse), `/dashboard` (supervision).
+Pages : `/` (accueil), `/paiement` (caisse), `/dashboard` (supervision),
+`/zoneb` (places B1–B3 et panneau d'entrée).
 
 ### Firmware ESP32
 

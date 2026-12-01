@@ -31,14 +31,19 @@
 #include <ESP32Servo.h>
 #include "driver/gpio.h"
 
-// ----------------------------------------------------- À MODIFIER
-// Wi-Fi et adresses du projet : renseigner localement (voir la documentation interne)
-const char* WIFI_SSID = "NOM_DU_WIFI";
-const char* WIFI_MDP  = "MOT_DE_PASSE";
-// Serveur des abonnés : adresse affichée par lancer_serveur.bat (port 5001)
-const char* SERVEUR   = "http://IP_DU_PC:5001";
-// Serveur central de la Raspberry (mission 7) : donne le nombre de places libres
-const char* SERVEUR_CENTRAL = "http://IP_DE_LA_PI:5000";
+// ----------------------------------------------------- CONFIGURATION LOCALE
+// Les vraies valeurs sont dans "secrets.h", un fichier local ignore par Git.
+// Modele fourni : secrets.example.h
+#if __has_include("secrets.h")
+  #include "secrets.h"
+#else
+  const char* WIFI_SSID = "NOM_DU_WIFI";
+  const char* WIFI_MDP  = "MOT_DE_PASSE";
+  // Serveur des abonnes (Flask, port 5001) sur la Raspberry Pi
+  const char* SERVEUR   = "http://IP_DE_LA_PI:5001";
+  // Serveur central (port 5000) : donne le nombre de places libres
+  const char* SERVEUR_CENTRAL = "http://IP_DE_LA_PI:5000";
+#endif
 
 // ----------------------------------------------------- Broches
 #define PIN_RFID_SS     5

@@ -27,10 +27,12 @@ from parking import (
     places_libres,
     trouver_ticket_actif,
 )
+from zoneb import bp as zoneb_bp
 
 app = Flask(__name__)
 app.config.from_object(Config)
 app.teardown_appcontext(close_db)
+app.register_blueprint(zoneb_bp)
 
 CODE_RE = re.compile(r"^\d{4}$")
 

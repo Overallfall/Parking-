@@ -1,17 +1,23 @@
 # Capteur voiture — Zone B + panneau d'entrée
 
-Mission 4 du mini-projet BTS CIEL A « Parking intelligent ».
-Trois capteurs à ultrasons détectent les voitures sur les places B1, B2 et B3 (B3 = place PMR).
-Un ESP32 compte les places libres, les affiche sur un écran LCD et les envoie à un serveur
-Node.js qui les affiche sur une page web.
+Module **Zone B** de SmartParking : trois capteurs à ultrasons détectent les voitures
+sur les places B1, B2 et B3 (B3 = place PMR). Un ESP32 compte les places libres,
+les affiche sur un écran LCD et les envoie au **serveur central Flask de la Raspberry Pi**,
+qui les enregistre dans la base MySQL `parking` et les affiche sur la page `/zoneb`.
 
 ```
  Capteurs HC-SR04 ──► ESP32 ──► écran LCD Grove + LED
                         │
                         │  WiFi (2,4 GHz)  POST /api/place, GET /api/panneau
                         ▼
-                 serveur.js (PC, port 3000) ──► interface.html + base SQLite
+        serveur central Flask (Raspberry Pi, port 5000) ──► MySQL « parking »
+                                                          places, historique_places,
+                                                          messages_panneau
 ```
+
+> Le serveur Node.js `serveur.js` et la base SQLite `base.db` restent fournis pour
+> travailler **hors ligne**, sans Raspberry Pi. En mode connecté, seul le serveur
+> central de la Pi est utilisé : un seul endroit reçoit les données.
 
 ## Contenu du dossier
 
@@ -19,11 +25,11 @@ Node.js qui les affiche sur une page web.
 |---|---|
 | `arduino/parking_zoneB/` | **programme principal de l'ESP32** (capteurs, écran, LED, WiFi) |
 | `arduino/parking_zoneB_sansWifi/` | version de secours sans réseau : écran et LED seulement |
-| `serveur.js` | serveur Node.js (port 3000) : reçoit les places, sert la page web |
-| `interface.html` | page web : état des places, historique, message pour le panneau, simulateur zone A |
-| `base.db` | base SQLite (créée toute seule si elle est absente) |
-| `LANCER_PARKING.bat` | lance le serveur et ouvre la page sous Windows |
-| `docs/BASE_DE_DONNEES.md` | les 3 tables de la base expliquées |
+| `serveur.js` | serveur Node.js local (port 3000), pour le mode hors ligne |
+| `interface.html` | page web locale du mode hors ligne |
+| `base.db` | base SQLite du mode hors ligne (créée toute seule si absente) |
+| `LANCER_PARKING.bat` | lance le serveur local et ouvre la page sous Windows |
+| `docs/BASE_DE_DONNEES.md` | les 3 tables de la base locale expliquées |
 | `tests/` | programmes de test du matériel (écran, capteurs, buzzer, LED, scan I2C) |
 | `tests/wokwi_ancien/` | ancienne simulation Wokwi (écran 20x4), conservée pour l'historique |
 
@@ -53,40 +59,56 @@ reste invisible. Les capteurs restent en 3,3 V, ce qui évite un pont diviseur s
 
 ## Installation
 
-### Serveur (PC)
+### Serveur central (Raspberry Pi)
 
-Il faut **Node.js 22 ou plus** (la base utilise le module `node:sqlite` intégré, aucun `npm install`).
+Aucun serveur à lancer sur le PC : la Zone B est intégrée au **serveur Flask central**.
 
-Double-clic sur `LANCER_PARKING.bat`, ou :
+| Adresse | Rôle |
+|---|---|
+| `http://<IP_DE_LA_PI>:5000/zoneb` | page de supervision de la zone B |
+| `http://<IP_DE_LA_PI>:5000/dashboard` | supervision générale SmartParking |
+
+Les routes Zone B sont servies par le même serveur que les visiteurs et les abonnés :
+
+| Route | Rôle |
+|---|---|
+| `POST /api/place` | l'ESP32 signale un changement : `{"zone":"B","place":2,"occupee":true}` |
+| `GET /api/panneau` | ce que l'écran doit afficher : `{"libres":3,"complet":false,"message":"..."}` |
+| `POST /api/message` | message envoyé au panneau depuis la page web |
+| `GET /api/zoneb/etat` | état complet, utilisé par la page `/zoneb` |
+| `GET /api/zoneb/historique?zone=B` | historique d'occupation |
+| `GET /api/zoneb/base` | contenu des tables `places`, `historique_places`, `messages_panneau` |
+
+Les tables sont créées automatiquement dans la base MySQL `parking` au premier appel.
+
+### Mode hors ligne (facultatif)
+
+Pour travailler sans Raspberry Pi, `serveur.js` et `interface.html` restent utilisables
+sur un PC avec **Node.js 22 ou plus** (module `node:sqlite` intégré, aucun `npm install`) :
 
 ```
 node serveur.js
 ```
 
-puis ouvrir `http://localhost:3000`. La fenêtre du serveur doit rester ouverte.
-
-Sous Windows, autoriser le port 3000 dans le pare-feu, sinon l'ESP32 ne peut pas joindre le PC
-(invite de commandes en administrateur) :
-
-```
-netsh advfirewall firewall add rule name="Parking 3000" dir=in action=allow protocol=TCP localport=3000
-```
+puis ouvrir `http://localhost:3000`. Dans ce cas, mettre `SERVEUR = "http://IP_DU_PC:3000"`
+dans `secrets.h` et autoriser le port 3000 dans le pare-feu Windows.
 
 ### ESP32
 
 1. Arduino IDE, carte **ESP32 Dev Module**, bibliothèque **Grove LCD RGB Backlight**.
-2. Ouvrir `arduino/parking_zoneB/parking_zoneB.ino` et remplir en haut du fichier :
+2. Copier `arduino/parking_zoneB/secrets.example.h` en `arduino/parking_zoneB/secrets.h`,
+   puis renseigner le Wi-Fi et l'adresse de la Pi :
 
 ```cpp
 const char* WIFI_SSID = "NOM_DU_WIFI";                  // réseau du groupe (2,4 GHz obligatoire)
 const char* WIFI_MDP  = "MOT_DE_PASSE";                 // mot de passe du réseau
-const char* SERVEUR   = "http://IP_DU_PC:3000";         // IPv4 du PC qui fait tourner serveur.js
+const char* SERVEUR   = "http://IP_DE_LA_PI:5000";      // serveur central SmartParking
 ```
 
 3. Téléverser, puis ouvrir le moniteur série à **115200**.
 
-Le mot de passe n'est volontairement pas dans ce dépôt. L'IP du PC change selon le réseau :
-la lire dans Paramètres > Réseau et Internet > Propriétés du WiFi > « Adresse IPv4 ».
+`secrets.h` est ignoré par Git : le mot de passe et l'adresse réelle ne sont jamais publiés.
+Le programme de secours `arduino/parking_zoneB_sansWifi/` fonctionne sans `secrets.h`.
 
 ## Fonctionnement
 
@@ -108,9 +130,9 @@ la lire dans Paramètres > Réseau et Internet > Propriétés du WiFi > « Adres
 | `POST /api/place` | l'ESP32 signale un changement : `{"zone":"B","place":2,"occupee":true}` |
 | `GET /api/panneau` | ce que l'écran doit afficher : `{"libres":3,"complet":false,"message":"..."}` |
 | `POST /api/message` | message envoyé au panneau depuis la page web |
-| `GET /api/etat` | état complet, utilisé par la page web |
-| `GET /api/historique?zone=B` | historique d'occupation |
-| `GET /api/base` | contenu des 3 tables |
+| `GET /api/zoneb/etat` | état complet, utilisé par la page `/zoneb` |
+| `GET /api/zoneb/historique?zone=B` | historique d'occupation |
+| `GET /api/zoneb/base` | contenu des tables `places`, `historique_places`, `messages_panneau` |
 
 ## Dépannage
 
@@ -119,11 +141,12 @@ la lire dans Paramètres > Réseau et Internet > Propriétés du WiFi > « Adres
 | Écran noir | fil rouge pas sur VIN ou noir pas sur GND |
 | Couleurs mais pas de texte | fil rouge sur 3V3 au lieu de VIN |
 | `Hors ligne:WiFi` | mauvais mot de passe, ou partage de connexion en 5 GHz |
-| `Hors ligne:-1` | serveur pas lancé, mauvaise IP, ou pare-feu Windows |
+| `Hors ligne:-1` | serveur central arrêté, mauvaise IP de la Pi, ou Pi hors du Wi-Fi |
 | Une place toujours libre | TRIG et ECHO inversés sur ce capteur |
 | Le compteur saute tout seul | capteurs trop proches l'un de l'autre |
 
-## Reste à faire
+## Intégration
 
-- Relier le serveur de la zone B à la base centrale MariaDB de la Raspberry Pi
-  (aujourd'hui il utilise sa propre base SQLite).
+La Zone B est reliée à la base centrale MariaDB de la Raspberry Pi : les places,
+l'historique et les messages du panneau sont stockés dans `parking` et affichés
+sur `http://<IP_DE_LA_PI>:5000/zoneb`.

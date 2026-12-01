@@ -136,6 +136,12 @@
           <span class="material-symbols-outlined text-[18px]">point_of_sale</span>
           Caisse
         </a>
+        <a href="{{ url_for('zoneb.page_zoneb') }}"
+           class="flex items-center gap-space-xs rounded-lg px-space-md py-space-sm font-body-sm text-body-sm font-semibold transition-all
+                  {{ 'border border-tertiary/50 bg-surface-container-high text-tertiary' if request.endpoint == 'zoneb.page_zoneb' else 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}">
+          <span class="material-symbols-outlined text-[18px]">local_parking</span>
+          Zone B
+        </a>
       </nav>
 
       <div class="flex flex-wrap items-center gap-space-sm">
