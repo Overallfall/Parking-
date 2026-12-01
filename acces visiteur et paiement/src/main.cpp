@@ -212,7 +212,9 @@ void connecterWifi() {
     Serial.printf(" - '%s' (Signal: %d dBm, Canal: %d)\n", s.c_str(), WiFi.RSSI(i), WiFi.channel(i));
     
     // Détection automatique qui ignore les espaces cachés à la fin !
-    if (s.startsWith("S22+") || s.startsWith("s22+")) {
+    String cible = String(WIFI_SSID);
+    cible.trim();
+    if (s.startsWith(cible)) {
       ssidExact = s;
     }
   }
@@ -541,7 +543,7 @@ void setup() {
   resetEcranEntree();
   resetEcranSortie();
 
-  // Connexion au Wi-Fi S22+
+  // Connexion au Wi-Fi
   connecterWifi();
   envoyerHeartbeat();
 

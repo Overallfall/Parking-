@@ -3,13 +3,17 @@
 // ====================================================================
 //  Configuration de la borne ESP32
 // ====================================================================
+//  Les valeurs réelles (Wi-Fi, adresse du serveur, clé API) sont dans
+//  "secrets.h", un fichier local ignoré par Git.
+//  Modèle : copier "secrets.example.h" en "secrets.h".
+// ====================================================================
 
-// Reseau Wi-Fi (Attention : "S22+" avec un S majuscule !)
-#define WIFI_SSID     "S22+"
-#define WIFI_PASSWORD "btvq1514"
-
-// Adresse IP de la Raspberry Pi sur le reseau (port 5000 du serveur Flask)
-#define SERVEUR_URL   "http://10.255.78.147:5000"
-
-// Cle API du projet
-#define API_KEY       "parking-2026"
+#if __has_include("secrets.h")
+  #include "secrets.h"
+#else
+  // Valeurs de secours : le firmware compile, mais ne pourra pas se connecter.
+  #define WIFI_SSID     "CHANGER_MOI"
+  #define WIFI_PASSWORD "CHANGER_MOI"
+  #define SERVEUR_URL   "http://192.168.1.100:5000"
+  #define API_KEY       "parking-2026"
+#endif
