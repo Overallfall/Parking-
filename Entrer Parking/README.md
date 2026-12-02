@@ -69,6 +69,9 @@ base `parking` — voir la documentation interne), `MYSQL_DB` (`parking`), `PORT
 
 ### 2. ESP32
 
+> Guide de flashage détaillé (câblage, bibliothèques, `secrets.h`, dépannage,
+> checklist) : [`esp32/barriere_abonnes/FLASH_ESP32.md`](esp32/barriere_abonnes/FLASH_ESP32.md).
+
 1. Arduino IDE : bibliothèques **MFRC522** (GithubCommunity) et **ESP32Servo** (Kevin Harrington).
 2. Copier `esp32/barriere_abonnes/secrets.example.h` en `esp32/barriere_abonnes/secrets.h`,
    puis renseigner le Wi-Fi et les deux adresses :

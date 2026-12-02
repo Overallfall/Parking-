@@ -95,6 +95,9 @@ dans `secrets.h` et autoriser le port 3000 dans le pare-feu Windows.
 
 ### ESP32
 
+> Guide de flashage détaillé (câblage, bibliothèques, `secrets.h`, dépannage,
+> checklist) : [`arduino/parking_zoneB/FLASH_ESP32.md`](arduino/parking_zoneB/FLASH_ESP32.md).
+
 1. Arduino IDE, carte **ESP32 Dev Module**, bibliothèque **Grove LCD RGB Backlight**.
 2. Copier `arduino/parking_zoneB/secrets.example.h` en `arduino/parking_zoneB/secrets.h`,
    puis renseigner le Wi-Fi et l'adresse de la Pi :
