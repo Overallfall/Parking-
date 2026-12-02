@@ -8,6 +8,7 @@ const ETAT = {
   auto: true,
   chargement: false,
   dernierSucces: null,
+  horsLigne: false,
   minuteur: null,
 };
 
@@ -291,7 +292,14 @@ function afficherMatrice(capacite, occupes) {
 /* ------------------------------------------------------------------ */
 /*  Statut matériel                                                    */
 /* ------------------------------------------------------------------ */
-function afficherMateriel(flaskOk, mysqlOk, borne) {
+function afficherMateriel(services) {
+  const s = services || {};
+  const flaskOk = Boolean(s.flask);
+  const mysqlOk = Boolean(s.mysql);
+  const borne = s.borne || null;
+  const zoneb = s.zoneb || null;
+  const rfid = s.rfid || null;
+
   pastille("hw-flask-dot", flaskOk ? "ok" : "off");
   $("hw-flask").textContent = flaskOk ? "En ligne" : "Injoignable";
   $("hw-flask").className =
@@ -304,21 +312,7 @@ function afficherMateriel(flaskOk, mysqlOk, borne) {
     "font-label-code text-label-code font-semibold " +
     (mysqlOk ? "text-secondary" : "text-error");
 
-  const badge = $("hw-global-badge");
-  if (flaskOk && mysqlOk) {
-    badge.textContent = "En ligne";
-    badge.className =
-      "rounded-full bg-secondary/15 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-secondary";
-  } else if (flaskOk) {
-    badge.textContent = "Dégradé";
-    badge.className =
-      "rounded-full bg-amber-400/15 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-amber-300";
-  } else {
-    badge.textContent = "Hors ligne";
-    badge.className =
-      "rounded-full bg-error/15 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-error";
-  }
-
+  // Borne ESP32 de la mission 7 (heartbeat toutes les 30 s).
   if (borne && borne.en_ligne) {
     pastille("hw-borne-dot", "ok");
     $("hw-borne").textContent = "En ligne";
@@ -340,6 +334,72 @@ function afficherMateriel(flaskOk, mysqlOk, borne) {
     $("hw-borne").textContent = "Aucun signal";
     $("hw-borne").className = "font-label-code text-label-code font-semibold text-on-surface-variant";
     $("hw-borne-sub").textContent = "Aucun heartbeat reçu";
+  }
+
+  // ESP32 de la Zone B : elle interroge /api/panneau toutes les 2 s.
+  if (zoneb && zoneb.en_ligne) {
+    pastille("hw-zoneb-dot", "ok");
+    $("hw-zoneb").textContent = "En ligne";
+    $("hw-zoneb").className = "font-label-code text-label-code font-semibold text-secondary";
+    const details = [];
+    if (zoneb.ip) details.push(zoneb.ip);
+    if (zoneb.age_secondes !== null && zoneb.age_secondes !== undefined) {
+      details.push("vu il y a " + zoneb.age_secondes + " s");
+    }
+    $("hw-zoneb-sub").textContent = details.join(" · ") || "Panneau actif";
+  } else if (zoneb && zoneb.derniere_vue) {
+    pastille("hw-zoneb-dot", "warn");
+    $("hw-zoneb").textContent = "Hors ligne";
+    $("hw-zoneb").className = "font-label-code text-label-code font-semibold text-amber-300";
+    $("hw-zoneb-sub").textContent = "Dernier signe " + heure(zoneb.derniere_vue);
+  } else {
+    pastille("hw-zoneb-dot", "idle");
+    $("hw-zoneb").textContent = "Aucun signal";
+    $("hw-zoneb").className = "font-label-code text-label-code font-semibold text-on-surface-variant";
+    $("hw-zoneb-sub").textContent = "Aucun appel /api/panneau";
+  }
+
+  // Serveur Flask des abonnes RFID (processus separe, port 5001).
+  if (rfid && rfid.en_ligne) {
+    pastille("hw-rfid-dot", "ok");
+    $("hw-rfid").textContent = "En ligne";
+    $("hw-rfid").className = "font-label-code text-label-code font-semibold text-secondary";
+    $("hw-rfid-sub").textContent =
+      rfid.abonnes !== null && rfid.abonnes !== undefined
+        ? rfid.abonnes + " abonné(s) · port 5001"
+        : "Port 5001";
+  } else if (rfid) {
+    pastille("hw-rfid-dot", "off");
+    $("hw-rfid").textContent = "Hors ligne";
+    $("hw-rfid").className = "font-label-code text-label-code font-semibold text-error";
+    $("hw-rfid-sub").textContent = "Service 5001 injoignable";
+  } else {
+    pastille("hw-rfid-dot", "idle");
+    $("hw-rfid").textContent = "Non vérifié";
+    $("hw-rfid").className =
+      "font-label-code text-label-code font-semibold text-on-surface-variant";
+    $("hw-rfid-sub").textContent = "Sonde indisponible";
+  }
+
+  // Badge global : vert seulement si tous les materiels repondent.
+  const etats = [flaskOk, mysqlOk];
+  if (borne) etats.push(Boolean(borne.en_ligne));
+  if (zoneb) etats.push(Boolean(zoneb.en_ligne));
+  if (rfid) etats.push(Boolean(rfid.en_ligne));
+
+  const badge = $("hw-global-badge");
+  if (!flaskOk) {
+    badge.textContent = "Hors ligne";
+    badge.className =
+      "rounded-full bg-error/15 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-error";
+  } else if (etats.every(Boolean)) {
+    badge.textContent = "En ligne";
+    badge.className =
+      "rounded-full bg-secondary/15 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-secondary";
+  } else {
+    badge.textContent = "Dégradé";
+    badge.className =
+      "rounded-full bg-amber-400/15 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-amber-300";
   }
 }
 
@@ -432,12 +492,47 @@ function afficherEvenements(evenements) {
 /* ------------------------------------------------------------------ */
 /*  Synchronisation                                                    */
 /* ------------------------------------------------------------------ */
+const CLASSES_SYNC = ["text-tertiary-fixed", "text-amber-300", "text-error"];
+
+function majPastilleSync(ton) {
+  const ping = $("sync-ping");
+  const core = $("sync-core");
+  if (!ping || !core) return;
+
+  const couleurs = {
+    ok: "bg-tertiary",
+    warn: "bg-amber-400",
+    off: "bg-error",
+    idle: "bg-outline",
+  };
+  ["bg-tertiary", "bg-amber-400", "bg-error", "bg-outline"].forEach((classe) => {
+    ping.classList.remove(classe);
+    core.classList.remove(classe);
+  });
+
+  const couleur = couleurs[ton] || couleurs.ok;
+  ping.classList.add(couleur);
+  core.classList.add(couleur);
+}
+
 function majSync() {
   const noeud = $("sync-timer");
   if (!noeud) return;
 
+  noeud.classList.remove(...CLASSES_SYNC);
+
+  if (ETAT.horsLigne) {
+    noeud.textContent = "Hors ligne";
+    noeud.classList.add("text-error");
+    noeud.title = "Le serveur Flask ne répond plus.";
+    majPastilleSync("off");
+    return;
+  }
+
   if (!ETAT.dernierSucces) {
     noeud.textContent = "Connexion…";
+    noeud.title = "Première synchronisation en cours.";
+    majPastilleSync("warn");
     return;
   }
 
@@ -445,7 +540,31 @@ function majSync() {
     0,
     Math.round((Date.now() - ETAT.dernierSucces) / 1000)
   );
-  noeud.textContent = secondes < 2 ? "À jour" : "MAJ il y a " + secondes + " s";
+
+  if (!ETAT.auto) {
+    noeud.textContent = "Manuel · MAJ il y a " + secondes + " s";
+    noeud.classList.add("text-tertiary-fixed");
+    noeud.title = "Mode manuel : cliquez sur Rafraîchir pour mettre à jour.";
+    majPastilleSync("idle");
+    return;
+  }
+
+  if (secondes <= 8) {
+    noeud.textContent = secondes < 2 ? "À jour" : "MAJ il y a " + secondes + " s";
+    noeud.classList.add("text-tertiary-fixed");
+    noeud.title = "Dernière synchronisation réussie.";
+    majPastilleSync("ok");
+  } else if (secondes <= 15) {
+    noeud.textContent = "MAJ il y a " + secondes + " s";
+    noeud.classList.add("text-amber-300");
+    noeud.title = "La synchronisation ralentit.";
+    majPastilleSync("warn");
+  } else {
+    noeud.textContent = "Données périmées · " + secondes + " s";
+    noeud.classList.add("text-error");
+    noeud.title = "Aucune mise à jour depuis plus de 15 s.";
+    majPastilleSync("off");
+  }
 }
 
 function tournerBouton(actif) {
@@ -473,17 +592,28 @@ async function chargerEtat() {
     afficherPresents(donnees.tickets_presents || []);
     afficherMatrice(donnees.capacite, donnees.occupes);
 
-    let mysqlOk = true;
+    let services = {
+      flask: true,
+      mysql: true,
+      borne: donnees.borne,
+      zoneb: null,
+      rfid: null,
+    };
     try {
-      const sante = await fetch("/api/sante", { headers: { Accept: "application/json" } });
+      const sante = await fetch("/api/sante?complet=1", {
+        headers: { Accept: "application/json" },
+      });
       const donneesSante = await sante.json();
-      mysqlOk = Boolean(sante.ok && donneesSante.ok);
+      if (sante.ok && donneesSante.ok && donneesSante.services) {
+        services = Object.assign(services, donneesSante.services);
+      }
     } catch (_erreur) {
-      mysqlOk = false;
+      // Le dashboard reste utilisable avec les infos de /api/etat.
     }
 
-    afficherMateriel(true, mysqlOk, donnees.borne);
+    afficherMateriel(services);
 
+    ETAT.horsLigne = false;
     ETAT.dernierSucces = Date.now();
     majSync();
 
@@ -499,9 +629,10 @@ async function chargerEtat() {
     if (historique && historique.ok) afficherSorties(historique.tickets || []);
     if (evenements && evenements.ok) afficherEvenements(evenements.evenements || []);
   } catch (erreur) {
-    afficherMateriel(false, false, null);
+    afficherMateriel({ flask: false, mysql: false, borne: null, zoneb: null, rfid: null });
+    ETAT.horsLigne = true;
     ETAT.dernierSucces = null;
-    $("sync-timer").textContent = "Hors ligne";
+    majSync();
     $("sync-timer").title = erreur.message || "Serveur injoignable";
   } finally {
     ETAT.chargement = false;

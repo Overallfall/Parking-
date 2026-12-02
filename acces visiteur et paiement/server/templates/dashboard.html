@@ -26,8 +26,8 @@
     <div class="relative z-10 flex shrink-0 flex-wrap items-center gap-space-md">
       <div class="flex items-center gap-space-xs rounded-full bg-surface-container-high px-space-md py-space-xs font-label-sm text-label-sm text-on-surface shadow-inner">
         <span class="relative flex h-2 w-2">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-75"></span>
-          <span class="relative inline-flex h-2 w-2 rounded-full bg-tertiary"></span>
+          <span id="sync-ping" class="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-75"></span>
+          <span id="sync-core" class="relative inline-flex h-2 w-2 rounded-full bg-tertiary"></span>
         </span>
         <span id="sync-timer" class="text-tertiary-fixed">Chargement…</span>
       </div>
@@ -190,7 +190,7 @@
             <span class="material-symbols-outlined text-tertiary">developer_board</span>
             <h3 class="font-headline-sm text-headline-sm text-on-surface">Statut Matériel</h3>
           </div>
-          <span id="hw-global-badge" class="rounded-full bg-secondary/15 px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-secondary">En ligne</span>
+          <span id="hw-global-badge" class="rounded-full bg-surface-container-high px-space-xs py-0.5 font-label-sm text-label-sm uppercase text-on-surface-variant">—</span>
         </div>
 
         <div class="mt-space-md flex flex-col gap-space-md font-body-sm text-body-sm">
@@ -219,6 +219,28 @@
               </div>
             </div>
             <span id="hw-borne" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
+            <div class="flex items-center gap-space-sm">
+              <span id="hw-zoneb-dot" class="h-2.5 w-2.5 rounded-full bg-outline"></span>
+              <div class="flex flex-col">
+                <span class="font-medium text-on-surface">Zone B · ESP32</span>
+                <span id="hw-zoneb-sub" class="font-label-sm text-label-sm text-outline">Aucun signal</span>
+              </div>
+            </div>
+            <span id="hw-zoneb" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
+          </div>
+
+          <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
+            <div class="flex items-center gap-space-sm">
+              <span id="hw-rfid-dot" class="h-2.5 w-2.5 rounded-full bg-outline"></span>
+              <div class="flex flex-col">
+                <span class="font-medium text-on-surface">Serveur RFID · 5001</span>
+                <span id="hw-rfid-sub" class="font-label-sm text-label-sm text-outline">Port 5001</span>
+              </div>
+            </div>
+            <span id="hw-rfid" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
           </div>
 
           <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
@@ -263,5 +285,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+<script src="{{ url_for('static', filename='dashboard.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}

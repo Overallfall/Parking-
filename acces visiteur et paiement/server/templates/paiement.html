@@ -20,6 +20,31 @@
     </div>
   </div>
 
+  <!-- TARIFS AFFICHES AVANT TOUTE SAISIE -->
+  <div class="grid grid-cols-1 gap-space-sm rounded-xl border border-outline-variant/30 bg-surface-container-low p-space-sm sm:grid-cols-3">
+    <div class="flex items-center gap-space-sm rounded-lg bg-surface-container px-space-md py-space-sm">
+      <span class="material-symbols-outlined text-[20px] text-secondary">timer</span>
+      <div class="flex flex-col">
+        <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Gratuité</span>
+        <span class="font-body-sm text-body-sm font-semibold text-on-surface">{{ config.GRATUIT_MINUTES }} premières minutes</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-space-sm rounded-lg bg-surface-container px-space-md py-space-sm">
+      <span class="material-symbols-outlined text-[20px] text-tertiary">payments</span>
+      <div class="flex flex-col">
+        <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Tarif</span>
+        <span class="font-body-sm text-body-sm font-semibold text-on-surface">{{ '%g'|format(config.TARIF_HORAIRE_CENTS / 100) }} € / heure entamée</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-space-sm rounded-lg bg-surface-container px-space-md py-space-sm">
+      <span class="material-symbols-outlined text-[20px] text-primary">directions_run</span>
+      <div class="flex flex-col">
+        <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Après paiement</span>
+        <span class="font-body-sm text-body-sm font-semibold text-on-surface">{{ config.DELAI_GRACE_MINUTES }} min pour sortir</span>
+      </div>
+    </div>
+  </div>
+
   <div class="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12">
 
     <!-- COLONNE GAUCHE : CLAVIER TACTILE -->
@@ -47,10 +72,11 @@
 
         <div class="flex w-full items-center justify-between px-space-xs font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">
           <span>Matricule Ticket</span>
-          <span id="pin-status-label" class="text-tertiary">Saisie active (0/4)</span>
+          <span id="pin-status-label" class="text-tertiary" aria-live="polite">Saisie active (0/4)</span>
         </div>
 
-        <div class="my-space-xs flex items-center justify-center gap-space-md sm:gap-space-lg">
+        <div class="my-space-xs flex items-center justify-center gap-space-md sm:gap-space-lg"
+             role="group" aria-label="Code ticket à 4 chiffres">
           {% for i in range(4) %}
           <div id="digit-box-{{ i }}"
                class="flex h-20 w-16 items-center justify-center rounded-xl bg-surface-container-low font-metric-display text-metric-display text-tertiary opacity-40 shadow-[0_0_15px_rgba(76,215,246,0.2)] transition-all duration-200 sm:h-24 sm:w-20">
@@ -61,30 +87,30 @@
 
         <div class="flex items-center gap-space-xs font-label-code text-label-code text-on-surface-variant">
           <span class="h-2 w-2 rounded-full bg-secondary"></span>
-          <span id="pin-caption">Saisissez votre code ticket</span>
+          <span id="pin-caption" aria-live="polite">Saisissez votre code ticket</span>
         </div>
 
-        <p id="pin-error" class="hidden text-center font-body-sm text-body-sm text-error"></p>
+        <p id="pin-error" role="alert" aria-live="assertive" class="hidden text-center font-body-sm text-body-sm text-error"></p>
       </div>
 
       <!-- CLAVIER VIRTUEL -->
       <div class="mt-space-xs grid select-none grid-cols-3 gap-space-sm sm:gap-space-md">
-        <button type="button" onclick="appendPin('1')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">1</button>
-        <button type="button" onclick="appendPin('2')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">2</button>
-        <button type="button" onclick="appendPin('3')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">3</button>
-        <button type="button" onclick="appendPin('4')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">4</button>
-        <button type="button" onclick="appendPin('5')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">5</button>
-        <button type="button" onclick="appendPin('6')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">6</button>
-        <button type="button" onclick="appendPin('7')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">7</button>
-        <button type="button" onclick="appendPin('8')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">8</button>
-        <button type="button" onclick="appendPin('9')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">9</button>
+        <button type="button" data-digit="1" aria-label="Chiffre 1" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">1</button>
+        <button type="button" data-digit="2" aria-label="Chiffre 2" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">2</button>
+        <button type="button" data-digit="3" aria-label="Chiffre 3" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">3</button>
+        <button type="button" data-digit="4" aria-label="Chiffre 4" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">4</button>
+        <button type="button" data-digit="5" aria-label="Chiffre 5" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">5</button>
+        <button type="button" data-digit="6" aria-label="Chiffre 6" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">6</button>
+        <button type="button" data-digit="7" aria-label="Chiffre 7" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">7</button>
+        <button type="button" data-digit="8" aria-label="Chiffre 8" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">8</button>
+        <button type="button" data-digit="9" aria-label="Chiffre 9" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">9</button>
 
-        <button type="button" onclick="backspacePin()" class="flex h-14 items-center justify-center gap-space-xs rounded-xl bg-error-container/40 font-headline-sm text-headline-sm text-error shadow-md transition-all duration-150 hover:bg-error-container active:scale-95 sm:h-16">
+        <button type="button" data-action="backspace" aria-label="Effacer le dernier chiffre" class="flex h-14 items-center justify-center gap-space-xs rounded-xl bg-error-container/40 font-headline-sm text-headline-sm text-error shadow-md transition-all duration-150 hover:bg-error-container active:scale-95 sm:h-16">
           <span class="material-symbols-outlined text-[22px]">backspace</span>
           <span class="hidden font-body-sm text-body-sm font-semibold sm:inline">Effacer</span>
         </button>
-        <button type="button" onclick="appendPin('0')" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">0</button>
-        <button type="button" onclick="validateCurrentTicket()" class="flex h-14 items-center justify-center gap-space-xs rounded-xl bg-secondary font-headline-sm text-headline-sm text-on-secondary shadow-[0_0_20px_rgba(78,222,163,0.4)] transition-all duration-150 hover:bg-secondary-fixed active:scale-95 sm:h-16">
+        <button type="button" data-digit="0" aria-label="Chiffre 0" class="flex h-14 items-center justify-center rounded-xl bg-surface-container-high font-headline-md text-headline-md text-on-surface shadow-md transition-all duration-150 hover:bg-surface-bright active:scale-95 sm:h-16">0</button>
+        <button type="button" data-action="valider" aria-label="Valider le code ticket" class="flex h-14 items-center justify-center gap-space-xs rounded-xl bg-secondary font-headline-sm text-headline-sm text-on-secondary shadow-[0_0_20px_rgba(78,222,163,0.4)] transition-all duration-150 hover:bg-secondary-fixed active:scale-95 sm:h-16">
           <span class="material-symbols-outlined text-[24px]">check_circle</span>
           <span class="hidden font-body-sm text-body-sm font-semibold sm:inline">OK</span>
         </button>
@@ -203,7 +229,7 @@
           <span id="receipt-notice-text">Paiement simulé : aucun débit réel. La place est libérée dès le paiement avec <strong class="text-on-surface">{{ config.DELAI_GRACE_MINUTES }} min</strong> pour franchir la sortie.</span>
         </div>
 
-        <button type="button" onclick="callIntercom()"
+        <button type="button" data-action="interphone"
                 class="flex w-full items-center justify-center gap-space-sm rounded-xl bg-surface-container-high px-space-md py-space-sm font-body-sm text-body-sm text-on-surface-variant transition-all hover:bg-surface-bright hover:text-on-surface">
           <span class="material-symbols-outlined text-[18px] text-error">headset_mic</span>
           Besoin d'aide ? Appeler l'interphone d'assistance
@@ -214,12 +240,12 @@
 </section>
 
 <!-- MODALE DE PAIEMENT -->
-<div id="payment-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-surface-container-lowest/80 p-gutter backdrop-blur-md">
+<div id="payment-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-hidden="true" class="fixed inset-0 z-50 hidden items-center justify-center bg-surface-container-lowest/80 p-gutter backdrop-blur-md">
   <div class="relative flex w-full max-w-md flex-col items-center gap-space-md overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container p-space-xl text-center shadow-2xl">
     <div class="flex h-16 w-16 items-center justify-center rounded-full bg-secondary/20 text-secondary shadow-[0_0_20px_rgba(78,222,163,0.5)]">
       <span class="material-symbols-outlined text-[40px]">check_circle</span>
     </div>
-    <h4 class="font-headline-md text-headline-md text-on-surface">Paiement validé avec succès</h4>
+    <h4 id="modal-title" class="font-headline-md text-headline-md text-on-surface">Paiement validé avec succès</h4>
     <p class="font-body-md text-body-md text-on-surface-variant">
       Ticket <strong id="modal-ticket-id" class="text-tertiary">#TK-—-</strong> débloqué pour la sortie.
     </p>
@@ -230,12 +256,12 @@
     </div>
     <p id="modal-message" class="font-body-sm text-body-sm text-on-surface-variant">Présentez-vous à la borne de sortie avec votre code.</p>
     <div class="flex w-full flex-col gap-space-sm sm:flex-row">
-      <button type="button" onclick="imprimerRecu()"
+      <button type="button" id="modal-print" data-action="imprimer"
               class="flex-1 flex items-center justify-center gap-space-xs rounded-xl border border-secondary/40 bg-secondary/15 py-space-md font-body-sm text-body-sm font-semibold text-secondary transition-all hover:bg-secondary/25">
         <span class="material-symbols-outlined text-[18px]">print</span>
         Imprimer le reçu
       </button>
-      <button type="button" onclick="closeModal()"
+      <button type="button" id="modal-terminer" data-action="fermer"
               class="flex-1 rounded-xl bg-primary py-space-md font-headline-sm text-headline-sm text-on-primary transition-all hover:bg-primary-container">
         Terminer
       </button>
@@ -244,6 +270,38 @@
 </div>
 {% endblock %}
 
+{% block print %}
+<!-- Reçu papier : masqué à l'écran, seul élément visible à l'impression. -->
+<div id="receipt-print" class="receipt-print" aria-hidden="true">
+  <div class="receipt-head">
+    <div class="receipt-brand">SMARTPARKING</div>
+    <div class="receipt-sub">Justificatif de stationnement</div>
+  </div>
+
+  <div class="receipt-line"><span>Ticket</span><strong id="print-ticket">#TK-—-</strong></div>
+  <div class="receipt-line"><span>Plaque</span><strong id="print-plate">—</strong></div>
+  <div class="receipt-line"><span>Entrée</span><strong id="print-entry">—</strong></div>
+  <div class="receipt-line"><span>Règlement</span><strong id="print-pay">—</strong></div>
+  <div class="receipt-line"><span>Durée</span><strong id="print-duration">—</strong></div>
+
+  <div class="receipt-sep"></div>
+
+  <div class="receipt-line"><span>Stationnement</span><strong id="print-extra">—</strong></div>
+  <div class="receipt-line"><span>dont TVA 20 %</span><strong id="print-tva">—</strong></div>
+  <div class="receipt-total"><span>TOTAL TTC</span><strong id="print-total">—</strong></div>
+
+  <div class="receipt-sep"></div>
+
+  <div class="receipt-line"><span>Sortie autorisée</span><strong id="print-grace">—</strong></div>
+
+  <div class="receipt-foot">
+    <div>Merci de votre visite</div>
+    <div id="print-date">—</div>
+    <div class="receipt-note">Paiement simulé — aucun débit réel.</div>
+  </div>
+</div>
+{% endblock %}
+
 {% block scripts %}
-<script src="{{ url_for('static', filename='paiement.js') }}" defer></script>
+<script src="{{ url_for('static', filename='paiement.js') }}?v={{ asset_version }}" defer></script>
 {% endblock %}

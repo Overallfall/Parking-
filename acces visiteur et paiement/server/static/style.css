@@ -160,6 +160,11 @@ a {
 /* ------------------------------------------------------------------ */
 /*  Impression (justificatif / dashboard)                              */
 /* ------------------------------------------------------------------ */
+/* Le reçu papier n'existe qu'à l'impression : jamais à l'écran. */
+.receipt-print {
+  display: none;
+}
+
 @media print {
   header,
   footer,
@@ -174,5 +179,78 @@ a {
   body {
     background: #ffffff !important;
     color: #111111 !important;
+  }
+
+  /* La caisse disparaît : seul le reçu reste. */
+  body.impression-recu > main {
+    display: none !important;
+  }
+
+  body.impression-recu .receipt-print {
+    display: block !important;
+    width: 72mm;
+    margin: 0 auto;
+    color: #111111;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+
+  .receipt-head {
+    margin-bottom: 4mm;
+    text-align: center;
+  }
+
+  .receipt-brand {
+    font-size: 14pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .receipt-sub {
+    font-size: 8.5pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .receipt-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 4mm;
+    padding: 0.6mm 0;
+  }
+
+  .receipt-line span {
+    color: #444444;
+  }
+
+  .receipt-sep {
+    margin: 2.5mm 0;
+    border-top: 1px dashed #999999;
+  }
+
+  .receipt-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 1mm 0;
+    font-size: 13pt;
+    font-weight: 700;
+  }
+
+  .receipt-foot {
+    margin-top: 4mm;
+    text-align: center;
+    font-size: 8.5pt;
+  }
+
+  .receipt-note {
+    margin-top: 2mm;
+    font-size: 8pt;
+    color: #666666;
   }
 }

@@ -7,7 +7,14 @@ const etat = {
   ticket: null,
   paiementEnCours: false,
   rechercheEnCours: false,
+  dernierGeste: Date.now(),
+  dernierMontantCents: 0,
 };
+
+/* Retour à l'écran d'accueil après inactivité (mode borne). */
+const INACTIVITE_MS = 30000;
+/* Le reçu reste affiché plus longtemps : le visiteur peut le lire. */
+const INACTIVITE_MODALE_MS = 60000;
 
 /* ------------------------------------------------------------------ */
 /*  Formatage                                                          */
@@ -113,6 +120,24 @@ const ETATS = {
   sorti: ["SORTI", "text-on-surface-variant"],
 };
 
+function viderRecuImprimable() {
+  [
+    "print-ticket",
+    "print-plate",
+    "print-entry",
+    "print-pay",
+    "print-duration",
+    "print-extra",
+    "print-tva",
+    "print-total",
+    "print-grace",
+    "print-date",
+  ].forEach((id) => {
+    const noeud = $(id);
+    if (noeud) noeud.textContent = "—";
+  });
+}
+
 function reinitialiserTicket() {
   etat.ticket = null;
 
@@ -143,6 +168,8 @@ function reinitialiserTicket() {
     notice.textContent =
       "Paiement simulé : aucun débit réel. La place est libérée dès le paiement avec un délai pour franchir la sortie.";
   }
+
+  viderRecuImprimable();
 }
 
 function afficherTicket(ticket) {
@@ -310,11 +337,46 @@ async function payer() {
 /* ------------------------------------------------------------------ */
 /*  Modale de confirmation                                             */
 /* ------------------------------------------------------------------ */
+let focusAvantModale = null;
+
+function remplirRecuImprimable(donnees) {
+  const ticket = (donnees && donnees.ticket) || etat.ticket || {};
+  const montant = Number(
+    (donnees && donnees.montant_cents) ||
+      etat.dernierMontantCents ||
+      (ticket.montant_a_payer_cents !== undefined
+        ? ticket.montant_a_payer_cents
+        : ticket.montant_cents) ||
+      0
+  );
+  const graceMin = Number(
+    (donnees && donnees.delai_grace_minutes) || ticket.delai_grace_minutes || 15
+  );
+  const graceSec = Number(ticket.grace_restante_secondes || 0);
+  const tva = Math.round((montant * 20) / 120);
+
+  $("print-ticket").textContent = "#TK-" + (ticket.code || "—-");
+  $("print-plate").textContent = ticket.plaque || "—";
+  $("print-entry").textContent = heure(ticket.entree);
+  $("print-pay").textContent = ticket.paye_le
+    ? heure(ticket.paye_le)
+    : heure(new Date().toISOString());
+  $("print-duration").textContent = duree(ticket.duree_minutes);
+  $("print-extra").textContent = euro(montant);
+  $("print-tva").textContent = montant > 0 ? euro(tva) : "—";
+  $("print-total").textContent = euro(montant);
+  $("print-grace").textContent =
+    graceSec > 0 ? Math.max(1, Math.ceil(graceSec / 60)) + " min" : graceMin + " min";
+  $("print-date").textContent = new Date().toLocaleString("fr-FR");
+}
+
 function ouvrirModal(donnees) {
   const ticket = donnees.ticket || etat.ticket || {};
   const montant = Number(donnees.montant_cents) || 0;
   const graceMin = Number(donnees.delai_grace_minutes || ticket.delai_grace_minutes || 15);
   const graceSec = Number(ticket.grace_restante_secondes || graceMin);
+
+  etat.dernierMontantCents = montant;
 
   $("modal-ticket-id").textContent = "#TK-" + (ticket.code || "—-");
   $("modal-amount").textContent = euro(montant);
@@ -328,24 +390,81 @@ function ouvrirModal(donnees) {
     graceMin +
     " min simulées) pour saisir votre code à la barrière de sortie.";
 
+  remplirRecuImprimable(donnees);
+
   const modale = $("payment-modal");
+  focusAvantModale = document.activeElement;
   modale.classList.remove("hidden");
   modale.classList.add("flex");
+  modale.setAttribute("aria-hidden", "false");
+
+  const terminer = $("modal-terminer");
+  if (terminer) terminer.focus();
 }
 
 function closeModal() {
   const modale = $("payment-modal");
   modale.classList.add("hidden");
   modale.classList.remove("flex");
+  modale.setAttribute("aria-hidden", "true");
+
+  if (focusAvantModale && typeof focusAvantModale.focus === "function") {
+    focusAvantModale.focus();
+  }
+  focusAvantModale = null;
+}
+
+function piegerFocus(evenement) {
+  if (evenement.key !== "Tab") return;
+  const modale = $("payment-modal");
+  if (!modale || modale.classList.contains("hidden")) return;
+
+  const focusables = modale.querySelectorAll(
+    'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+  );
+  if (!focusables.length) return;
+
+  const premier = focusables[0];
+  const dernier = focusables[focusables.length - 1];
+
+  if (evenement.shiftKey && document.activeElement === premier) {
+    evenement.preventDefault();
+    dernier.focus();
+  } else if (!evenement.shiftKey && document.activeElement === dernier) {
+    evenement.preventDefault();
+    premier.focus();
+  }
+}
+
+function imprimerRecu() {
+  remplirRecuImprimable();
+  document.body.classList.add("impression-recu");
+  window.print();
 }
 
 function nouveauTicket() {
   closeModal();
   etat.pin = "";
+  etat.dernierMontantCents = 0;
   reinitialiserTicket();
   afficherErreur("");
   majPin();
   majLegende("Saisissez votre code ticket");
+}
+
+function verifierInactivite() {
+  if (etat.paiementEnCours || etat.rechercheEnCours) return;
+
+  const modaleOuverte = !$("payment-modal").classList.contains("hidden");
+  const seuil = modaleOuverte ? INACTIVITE_MODALE_MS : INACTIVITE_MS;
+  if (Date.now() - etat.dernierGeste < seuil) return;
+
+  if (modaleOuverte || etat.pin || etat.ticket) {
+    nouveauTicket();
+    majLegende("Session réinitialisée après inactivité");
+  }
+
+  etat.dernierGeste = Date.now();
 }
 
 /* ------------------------------------------------------------------ */
@@ -422,11 +541,54 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("pay-button").addEventListener("click", payer);
 
+  // Clavier tactile : délégation, sans onclick inline.
+  document.querySelectorAll("[data-digit]").forEach((bouton) => {
+    bouton.addEventListener("click", () => appendPin(bouton.dataset.digit));
+  });
+
+  document.querySelectorAll("[data-action]").forEach((bouton) => {
+    bouton.addEventListener("click", () => {
+      const action = bouton.dataset.action;
+      if (action === "backspace") backspacePin();
+      else if (action === "valider") validateCurrentTicket();
+      else if (action === "interphone") callIntercom();
+      else if (action === "imprimer") imprimerRecu();
+      else if (action === "fermer") closeModal();
+    });
+  });
+
   $("payment-modal").addEventListener("click", (evenement) => {
     if (evenement.target === $("payment-modal")) closeModal();
   });
 
+  // Toute interaction repousse le retour automatique à l'accueil.
+  ["pointerdown", "keydown", "touchstart"].forEach((type) => {
+    document.addEventListener(
+      type,
+      () => {
+        etat.dernierGeste = Date.now();
+      },
+      { passive: true }
+    );
+  });
+  setInterval(verifierInactivite, 1000);
+
+  window.addEventListener("afterprint", () => {
+    document.body.classList.remove("impression-recu");
+  });
+
   document.addEventListener("keydown", (evenement) => {
+    if (evenement.key === "Tab") {
+      piegerFocus(evenement);
+      return;
+    }
+
+    // La modale de confirmation capte le clavier : pas de saisie derrière.
+    if (!$("payment-modal").classList.contains("hidden")) {
+      if (evenement.key === "Escape") closeModal();
+      return;
+    }
+
     if (evenement.key >= "0" && evenement.key <= "9") {
       appendPin(evenement.key);
       return;
@@ -437,11 +599,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     if (evenement.key === "Enter") {
-      if (!$("payment-modal").classList.contains("hidden")) {
-        closeModal();
-      } else {
-        validateCurrentTicket();
-      }
+      // Laisser les boutons focalisés gérer leur propre activation.
+      if (evenement.target && evenement.target.tagName === "BUTTON") return;
+      validateCurrentTicket();
       return;
     }
     if (evenement.key === "Escape") closeModal();
@@ -455,7 +615,3 @@ document.addEventListener("DOMContentLoaded", () => {
     rechercher(codeUrl);
   }
 });
-
-window.imprimerRecu = function () {
-  window.print();
-};

@@ -8,8 +8,10 @@ Roles :
 Lancement :  python app.py
 """
 
+import json
 import os
 import re
+import urllib.request
 from datetime import datetime
 
 import pymysql
@@ -27,7 +29,7 @@ from parking import (
     places_libres,
     trouver_ticket_actif,
 )
-from zoneb import bp as zoneb_bp
+from zoneb import bp as zoneb_bp, etat_zoneb
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -35,6 +37,32 @@ app.teardown_appcontext(close_db)
 app.register_blueprint(zoneb_bp)
 
 CODE_RE = re.compile(r"^\d{4}$")
+
+# Assets maison : leur date de modification sert d'empreinte de cache.
+ASSETS_MAISON = ("style.css", "common.js", "dashboard.js", "paiement.js")
+
+# Sonde du serveur des abonnes RFID (processus separe sur le port 5001).
+RFID_SANTE_URL = os.getenv("RFID_SANTE_URL", "http://127.0.0.1:5001/api/sante")
+
+
+def _version_assets():
+    """Empreinte simple : mtime le plus recent des assets maison."""
+    try:
+        return str(
+            int(
+                max(
+                    os.path.getmtime(os.path.join(app.static_folder, nom))
+                    for nom in ASSETS_MAISON
+                )
+            )
+        )
+    except OSError:
+        return "1"
+
+
+@app.context_processor
+def _injecter_assets():
+    return {"asset_version": _version_assets()}
 
 
 # ====================================================================
@@ -90,6 +118,21 @@ def _lire_borne(db):
         "ip": ligne["ip"],
         "rssi": ligne["rssi"],
         "uptime_s": ligne["uptime_s"],
+    }
+
+
+def _lire_rfid():
+    """Sonde le serveur des abonnes RFID (port 5001) avec un timeout court."""
+    try:
+        with urllib.request.urlopen(RFID_SANTE_URL, timeout=0.4) as reponse:
+            donnees = json.loads(reponse.read().decode("utf-8") or "{}")
+    except Exception:  # service arrete, timeout, JSON invalide...
+        return {"en_ligne": False, "url": RFID_SANTE_URL}
+
+    return {
+        "en_ligne": bool(donnees.get("ok", True)),
+        "url": RFID_SANTE_URL,
+        "abonnes": donnees.get("abonnes"),
     }
 
 
@@ -618,7 +661,20 @@ def api_sante():
         with db.cursor() as cur:
             cur.execute("SELECT COUNT(*) AS n FROM tickets")
             total = cur.fetchone()["n"]
-        return jsonify({"ok": True, "base": "connectee", "tickets": total})
+
+        reponse = {"ok": True, "base": "connectee", "tickets": total}
+
+        # Sonde complete demandee par le dashboard : etat de chaque materiel.
+        if request.args.get("complet"):
+            reponse["services"] = {
+                "flask": True,
+                "mysql": True,
+                "borne": _lire_borne(db),
+                "zoneb": etat_zoneb(db),
+                "rfid": _lire_rfid(),
+            }
+
+        return jsonify(reponse)
     except pymysql.MySQLError as erreur:
         return jsonify({"ok": False, "base": "indisponible", "detail": str(erreur)}), 503
 

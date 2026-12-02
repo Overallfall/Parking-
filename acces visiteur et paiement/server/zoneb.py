@@ -12,6 +12,7 @@ import re
 import unicodedata
 from datetime import datetime
 
+import pymysql
 from flask import Blueprint, jsonify, render_template, request
 
 from db import get_db
@@ -85,6 +86,16 @@ def _assurer_schema(db):
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
             """
         )
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS `materiel_etat` (
+              `id` VARCHAR(32) NOT NULL,
+              `derniere_vue` DATETIME NOT NULL,
+              `ip` VARCHAR(45) NULL,
+              PRIMARY KEY (`id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+            """
+        )
         for zone in ZONES:
             for numero in range(1, 4):
                 cur.execute(
@@ -94,6 +105,54 @@ def _assurer_schema(db):
                 )
     db.commit()
     _schema_pret = True
+
+
+def _signer_vie(db, identifiant):
+    """Enregistre le dernier appel d'un materiel (Zone B, etc.)."""
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "")
+    ip = ip.split(",")[0].strip()[:45] or None
+
+    with db.cursor() as cur:
+        cur.execute(
+            "INSERT INTO materiel_etat (id, derniere_vue, ip) VALUES (%s, NOW(), %s) "
+            "ON DUPLICATE KEY UPDATE derniere_vue = NOW(), ip = VALUES(ip)",
+            (identifiant, ip),
+        )
+    db.commit()
+
+
+def etat_zoneb(db):
+    """Dernier signe de vie de l'ESP32 Zone B (qui interroge /api/panneau)."""
+    try:
+        _assurer_schema(db)
+        with db.cursor() as cur:
+            cur.execute(
+                "SELECT derniere_vue, ip FROM materiel_etat WHERE id = 'zoneb'"
+            )
+            ligne = cur.fetchone()
+    except pymysql.MySQLError:
+        return {
+            "en_ligne": False,
+            "derniere_vue": None,
+            "age_secondes": None,
+            "ip": None,
+        }
+
+    if not ligne:
+        return {
+            "en_ligne": False,
+            "derniere_vue": None,
+            "age_secondes": None,
+            "ip": None,
+        }
+
+    age = max(0, int((datetime.now() - ligne["derniere_vue"]).total_seconds()))
+    return {
+        "en_ligne": age <= 15,
+        "derniere_vue": _iso(ligne["derniere_vue"]),
+        "age_secondes": age,
+        "ip": ligne["ip"],
+    }
 
 
 def _compter_libres(db, zones):
@@ -148,6 +207,7 @@ def api_place():
 
     db = get_db()
     _assurer_schema(db)
+    _signer_vie(db, "zoneb")
 
     with db.cursor() as cur:
         cur.execute(
@@ -181,6 +241,7 @@ def api_panneau():
     """Ce que l'ESP32 de la zone B affiche a l'entree du parking."""
     db = get_db()
     _assurer_schema(db)
+    _signer_vie(db, "zoneb")
     libres = _compter_libres(db, ZONES_DU_PANNEAU)
     return jsonify(
         {

@@ -7,7 +7,7 @@
 
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/material-symbols.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ asset_version }}">
 
   <script src="{{ url_for('static', filename='vendor/tailwind.js') }}"></script>
   <script>
@@ -166,6 +166,8 @@
     {% block content %}{% endblock %}
   </main>
 
+  {% block print %}{% endblock %}
+
   <footer class="mt-space-xl border-t border-outline-variant/30 bg-surface-container-lowest/80 py-space-lg">
     <div class="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-between gap-space-sm px-gutter-lg font-body-sm text-body-sm text-on-surface-variant md:flex-row">
       <div>SmartParking © 2026 · ESP32 · Flask · MySQL</div>
@@ -176,7 +178,7 @@
     </div>
   </footer>
 
-  <script src="{{ url_for('static', filename='common.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='common.js') }}?v={{ asset_version }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
