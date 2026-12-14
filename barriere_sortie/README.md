@@ -6,6 +6,10 @@ Mission 2 : barrière à **double sécurité** — la barrière ne s'ouvre que s
 > 🤖 **Remise en service par un agent IA** : tout est décrit pas à pas dans
 > [`CONSIGNES_AGENT_IA.md`](CONSIGNES_AGENT_IA.md) (récupérer le code, créer `secrets.h`,
 > flasher l'ESP8266, vérifier le serveur, tester).
+>
+> 🔧 **Correction en cours (port du serveur)** : voir
+> [`MODIFICATIONS_A_APPLIQUER.md`](MODIFICATIONS_A_APPLIQUER.md) — l'ESP doit pointer
+> sur le port **5002**, pas 5000.
 
 ![Interface de supervision](docs/interface_supervision.png)
 
