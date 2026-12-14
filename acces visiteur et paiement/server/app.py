@@ -709,4 +709,7 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=int(os.getenv("PORT", "5000")),
         debug=os.getenv("FLASK_DEBUG", "0") == "1",
+        # Un seul thread = une reponse lente (Wi-Fi du partage) bloque tout le
+        # reste, y compris les heartbeats de la borne et les appels de l'ESP32.
+        threaded=True,
     )
