@@ -1,0 +1,13 @@
+# Base de donnees et photos prises par le serveur (donnees locales, pas a publier)
+serveur/parking.db
+serveur/captures/
+serveur/.installe
+
+# Python
+__pycache__/
+*.pyc
+
+# Fichiers systeme / editeur
+.DS_Store
+Thumbs.db
+.vscode/
