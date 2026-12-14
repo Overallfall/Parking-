@@ -232,7 +232,9 @@
             <span id="hw-zoneb" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
           </div>
 
-          <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
+          <a href="http://{{ request.host.split(':')[0] }}:5001/" target="_blank" rel="noopener"
+             title="Ouvrir le journal des abonnés (port 5001)"
+             class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm transition-colors hover:bg-surface-container-high">
             <div class="flex items-center gap-space-sm">
               <span id="hw-rfid-dot" class="h-2.5 w-2.5 rounded-full bg-outline"></span>
               <div class="flex flex-col">
@@ -240,8 +242,11 @@
                 <span id="hw-rfid-sub" class="font-label-sm text-label-sm text-outline">Port 5001</span>
               </div>
             </div>
-            <span id="hw-rfid" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
-          </div>
+            <span class="flex items-center gap-space-xs">
+              <span id="hw-rfid" class="font-label-code text-label-code font-semibold text-on-surface-variant">—</span>
+              <span class="material-symbols-outlined text-[16px] text-outline">open_in_new</span>
+            </span>
+          </a>
 
           <div class="flex items-center justify-between rounded-lg bg-surface-container p-space-sm">
             <div class="flex items-center gap-space-sm">
