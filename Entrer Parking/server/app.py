@@ -671,4 +671,8 @@ if __name__ == "__main__":
     print(f"  Pages web : http://localhost:{port}  et  http://localhost:{port}/abonnes")
     print(f"  Test de la base : http://localhost:{port}/api/sante")
     print("=" * 64)
-    app.run(host="0.0.0.0", port=port, debug=False)
+    # threaded=True : sans cela le serveur traite une seule requete a la fois.
+    # Les pages web interrogent /api/evenements toutes les 3 s ; sur un Wi-Fi
+    # lent (partage du telephone) l'envoi d'une reponse bloquait le serveur et
+    # les requetes de l'ESP32 expiraient -> "serveur injoignable".
+    app.run(host="0.0.0.0", port=port, debug=False, threaded=True)
