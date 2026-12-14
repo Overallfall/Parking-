@@ -3,6 +3,10 @@
 Mini-projet BTS CIEL (option A – Informatique et Réseaux), lycée Jean Jaurès d'Argenteuil.
 Mission 2 : barrière à **double sécurité** — la barrière ne s'ouvre que si le **badge RFID** est celui d'un abonné valide **et** si la **plaque lue par la caméra** correspond à ce badge.
 
+> 🤖 **Remise en service par un agent IA** : tout est décrit pas à pas dans
+> [`CONSIGNES_AGENT_IA.md`](CONSIGNES_AGENT_IA.md) (récupérer le code, créer `secrets.h`,
+> flasher l'ESP8266, vérifier le serveur, tester).
+
 ![Interface de supervision](docs/interface_supervision.png)
 
 ## Fonctionnement
