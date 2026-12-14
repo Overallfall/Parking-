@@ -167,20 +167,37 @@ bool verifierBadge(const String& uid, String& raison, String& nom) {
 
   String uidUrl = uid;
   uidUrl.replace(":", "");                        // "D978EB9D"
-  HTTPClient http;
-  http.begin(String(SERVEUR) + "/api/acces/" + uidUrl);
-  http.setTimeout(3000);
-  int code = http.GET();
+
+  // Le partage de connexion du telephone est lent (RTT superieur a 1 s par
+  // moments) : un seul essai avec 3 s de delai provoquait des refus
+  // "serveur_injoignable" alors que le serveur repondait normalement.
+  // On laisse plus de temps et on reessaie jusqu'a 3 fois.
+  String reponse;
+  int code = -1;
+  for (int essai = 1; essai <= 3; essai++) {
+    HTTPClient http;
+    http.setConnectTimeout(8000);
+    http.setTimeout(8000);
+    http.begin(String(SERVEUR) + "/api/acces/" + uidUrl);
+    code = http.GET();
+    if (code == 200) {
+      reponse = http.getString();
+      http.end();
+      if (reponse.indexOf("\"autorise\"") >= 0) break;   // reponse complete
+      code = -1;
+    } else {
+      http.end();
+    }
+    Serial.printf("  Essai %d : pas de reponse exploitable (code %d)\n", essai, code);
+    if (WiFi.status() != WL_CONNECTED) connecterWifi();
+    delay(400);
+  }
 
   if (code != 200) {
     Serial.printf("  Erreur serveur (code HTTP %d)\n", code);
-    http.end();
     raison = "serveur_injoignable";
     return false;
   }
-
-  String reponse = http.getString();
-  http.end();
 
   String autorise = valeurJson(reponse, "autorise");
   if (autorise != "true" && autorise != "false") {
@@ -198,7 +215,8 @@ int placesLibres() {
   if (WiFi.status() != WL_CONNECTED) return -1;
   HTTPClient http;
   http.begin(String(SERVEUR_CENTRAL) + "/api/etat");
-  http.setTimeout(3000);
+  http.setConnectTimeout(6000);
+  http.setTimeout(6000);
   int code = http.GET();
   if (code != 200) {
     Serial.printf("  Places libres inconnues (serveur central, code HTTP %d)\n", code);
@@ -226,7 +244,8 @@ void envoyerEvenement(const char* type, const char* source,
   HTTPClient http;
   http.begin(String(SERVEUR) + "/api/evenements");
   http.addHeader("Content-Type", "application/json");
-  http.setTimeout(3000);
+  http.setConnectTimeout(8000);
+  http.setTimeout(8000);
   int code = http.POST(corps);
   http.end();
   if (code != 201) Serial.printf("  Evenement non enregistre (code HTTP %d)\n", code);
